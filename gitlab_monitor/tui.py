@@ -261,6 +261,17 @@ class ScreenBase(Screen):
         for t in list(self._timers):
             t.resume()
 
+    # a task returned to call_after_refresh gets awaited on a screen pump: keys freeze for the whole load and it outlives the screen
+    def _load_after_refresh(self, load) -> None:
+        self.call_after_refresh(lambda: self.run_worker(load(), exit_on_error=False))
+
+    # auto-focus lands on the filter Input composed above the table, which would eat keys until the first load ends
+    def on_mount(self) -> None:
+        if self._input_focused():
+            for dt in self.query(DataTable):
+                dt.focus()
+                break
+
     # refresh timers start after the first load, which can finish after the user has moved on
     def set_interval(self, *args, **kwargs):
         timer = super().set_interval(*args, **kwargs)
@@ -642,7 +653,7 @@ class ProjectSelectScreen(ScreenBase):
             sb.set_text(_loading_indicator(self._user_loading_label))
         except Exception:
             pass
-        self.call_after_refresh(lambda: asyncio.create_task(self._initial_load()))
+        self._load_after_refresh(self._initial_load)
 
     async def _initial_load(self) -> None:
         try:
@@ -929,7 +940,7 @@ class PipelineListScreen(TabArea, ScreenBase):
             sb.set_text(_loading_indicator(self._user_loading_label))
         except Exception:
             pass
-        self.call_after_refresh(lambda: asyncio.create_task(self._initial_load()))
+        self._load_after_refresh(self._initial_load)
 
     async def _initial_load(self) -> None:
         try:
@@ -1353,7 +1364,7 @@ class JobListScreen(TabArea, ScreenBase):
             sb.set_text(_loading_indicator(self._user_loading_label))
         except Exception:
             pass
-        self.call_after_refresh(lambda: asyncio.create_task(self._initial_load()))
+        self._load_after_refresh(self._initial_load)
 
     async def _initial_load(self) -> None:
         try:
@@ -1694,7 +1705,7 @@ class JobDetailScreen(ScreenBase):
             sb.set_text(_loading_indicator(self._user_loading_label))
         except Exception:
             pass
-        self.call_after_refresh(lambda: asyncio.create_task(self._initial_load()))
+        self._load_after_refresh(self._initial_load)
 
     async def _initial_load(self) -> None:
         try:
@@ -1929,7 +1940,7 @@ class FailedJobsScreen(ScreenBase):
         ])
 
     async def on_mount(self) -> None:
-        self.call_after_refresh(lambda: asyncio.create_task(self._load_failures()))
+        self._load_after_refresh(self._load_failures)
 
     async def _load_failures(self) -> None:
         log = self.query_one("#failures-log", RichLog)
@@ -2114,7 +2125,7 @@ class MyMergeRequestsScreen(TabArea, ScreenBase):
             sb.set_text(_loading_indicator(self._user_loading_label))
         except Exception:
             pass
-        self.call_after_refresh(lambda: asyncio.create_task(self._initial_load()))
+        self._load_after_refresh(self._initial_load)
 
     def _set_unresolved_col_label(self, label: str) -> None:
         if self._unresolved_col_key is None:
@@ -2724,7 +2735,7 @@ class MRDashboardScreen(TabArea, ScreenBase):
             self.query_one("#statusbar", StatusBar).set_text(_loading_indicator(self._user_loading_label))
         except Exception:
             pass
-        self.call_after_refresh(lambda: asyncio.create_task(self._initial_load()))
+        self._load_after_refresh(self._initial_load)
 
     async def _initial_load(self) -> None:
         try:
@@ -3142,7 +3153,7 @@ class MyReviewsScreen(ScreenBase):
             sb.set_text(_loading_indicator(self._user_loading_label))
         except Exception:
             pass
-        self.call_after_refresh(lambda: asyncio.create_task(self._initial_load()))
+        self._load_after_refresh(self._initial_load)
 
     async def _initial_load(self) -> None:
         try:
@@ -3487,7 +3498,7 @@ class ProjectMergeRequestsScreen(TabArea, ScreenBase):
             sb.set_text(_loading_indicator(self._user_loading_label))
         except Exception:
             pass
-        self.call_after_refresh(lambda: asyncio.create_task(self._initial_load()))
+        self._load_after_refresh(self._initial_load)
 
     async def _initial_load(self) -> None:
         try:
@@ -3834,7 +3845,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
             sb.set_text(_loading_indicator(self._user_loading_label))
         except Exception:
             pass
-        self.call_after_refresh(lambda: asyncio.create_task(self._initial_load()))
+        self._load_after_refresh(self._initial_load)
 
     async def _initial_load(self) -> None:
         try:
@@ -4429,7 +4440,7 @@ class MRPipelineListScreen(ScreenBase):
             sb.set_text(_loading_indicator(self._user_loading_label))
         except Exception:
             pass
-        self.call_after_refresh(lambda: asyncio.create_task(self._initial_load()))
+        self._load_after_refresh(self._initial_load)
 
     async def _initial_load(self) -> None:
         try:
@@ -4644,7 +4655,7 @@ class MyPipelineListScreen(TabArea, ScreenBase):
             sb.set_text(_loading_indicator(self._user_loading_label))
         except Exception:
             pass
-        self.call_after_refresh(lambda: asyncio.create_task(self._initial_load()))
+        self._load_after_refresh(self._initial_load)
 
     async def _initial_load(self) -> None:
         try:
@@ -4910,7 +4921,7 @@ class MRCommitListScreen(ScreenBase):
             sb.set_text(_loading_indicator(self._user_loading_label))
         except Exception:
             pass
-        self.call_after_refresh(lambda: asyncio.create_task(self._initial_load()))
+        self._load_after_refresh(self._initial_load)
 
     async def _initial_load(self) -> None:
         try:
@@ -5078,7 +5089,7 @@ class TagListScreen(ScreenBase):
             sb.set_text(_loading_indicator(self._user_loading_label))
         except Exception:
             pass
-        self.call_after_refresh(lambda: asyncio.create_task(self._initial_load()))
+        self._load_after_refresh(self._initial_load)
 
     async def _initial_load(self) -> None:
         try:
@@ -5461,7 +5472,7 @@ class ProjectHubScreen(ScreenBase):
             self.query_one("#statusbar", StatusBar).set_text(_loading_indicator(self._user_loading_label))
         except Exception:
             pass
-        self.call_after_refresh(lambda: asyncio.create_task(self._initial_load()))
+        self._load_after_refresh(self._initial_load)
 
     async def _initial_load(self) -> None:
         try:
@@ -5844,7 +5855,7 @@ class MyWorkScreen(ScreenBase):
             self.query_one("#statusbar", StatusBar).set_text(_loading_indicator(self._user_loading_label))
         except Exception:
             pass
-        self.call_after_refresh(lambda: asyncio.create_task(self._initial_load()))
+        self._load_after_refresh(self._initial_load)
 
     async def _initial_load(self) -> None:
         try:
@@ -6244,7 +6255,7 @@ class CommitListScreen(ScreenBase):
             sb.set_text(_loading_indicator(self._user_loading_label))
         except Exception:
             pass
-        self.call_after_refresh(lambda: asyncio.create_task(self._initial_load()))
+        self._load_after_refresh(self._initial_load)
 
     async def _initial_load(self) -> None:
         try:
@@ -6468,7 +6479,7 @@ class CommitDetailScreen(ScreenBase):
     async def on_mount(self) -> None:
         self._user_loading_label = "loading commit..."
         self._refresh_status()
-        self.call_after_refresh(lambda: asyncio.create_task(self._initial_load()))
+        self._load_after_refresh(self._initial_load)
 
     async def _initial_load(self) -> None:
         try:
