@@ -112,9 +112,17 @@ Configuration can also be stored in `~/.config/gitlab-monitor/config.json`:
     "model": "opus",
     "include_drafts": false,
     "settle_minutes": 10
+  },
+  "watch": {
+    "stale_days": 3,
+    "dir": "/path/to/watch/files",
+    "cwd": "~",
+    "command": ["my-agent", "look after {url}, branch {branch}"]
   }
 }
 ```
+
+The `watch` block drives the **My Open MRs** panel. An MR open for `stale_days` or longer turns red, and **Held by** says why it has not merged: draft, conflicts, red checks, open threads, changes requested, needs approval. `w` runs `command` for the selected MR in a new background tmux window, started in `cwd`. `{url}`, `{branch}` and `{ref}` (`repo!12`, `repo#12`) are filled in, and no shell reads them. With no `command` the key only says so. `dir` is where running watchers leave `watch-*.json` files holding `pid` and `ref`; an MR whose watcher process is alive (its command line has `--wait`) shows `● live`.
 
 The `reviews` block drives the Reviews module and its poller (see view 13). Every key is optional and falls back to the value shown. An optional `jira` block drives `glmon-jirad` (see [Jira Sync](#jira-sync)).
 
@@ -168,7 +176,7 @@ By default `glmon` opens **My Work** — your starred repos, your open MRs group
 
 ### 1. My Work (home)
 
-The default landing screen. Three panels: your **Favorites** (starred repos), **My Open MRs** (every MR you authored, across all projects and both hosts, grouped by repository), and **My Tag Deploys** (the latest tag pipeline you pushed in each favorite, running ones pinned on top; on GitHub, the latest deployment). Cycle panels with `[`/`]`, `enter` to open the highlighted repo (into its Project Hub) or MR (into detail). `M` jumps to the MR dashboard, `P` to your pipelines. This is module `1`; it always opens here (no last-view restore). `esc` or `Ctrl+c` quits the app; `q` is back-only and a no-op on the home.
+The default landing screen. Three panels: your **Favorites** (starred repos), **My Open MRs** (every MR you authored, across all projects and both hosts, grouped by repository, with what holds each one), and **My Tag Deploys** (the latest tag pipeline you pushed in each favorite, running ones pinned on top; on GitHub, the latest deployment). Cycle panels with `[`/`]`, `enter` to open the highlighted repo (into its Project Hub) or MR (into detail). `M` jumps to the MR dashboard, `P` to your pipelines. This is module `1`; it always opens here (no last-view restore). `esc` or `Ctrl+c` quits the app; `q` is back-only and a no-op on the home.
 
 ### 2. Module Switcher
 
@@ -370,6 +378,7 @@ Keys are case-sensitive (`R` is not `r`) and each screen only handles the keys l
 | `Enter` | Open highlighted repo (hub) or MR (detail) |
 | `M` | MR dashboard |
 | `P` | My pipelines |
+| `w` | Start a watch on the highlighted MR (needs `watch.command`) |
 
 ### Project Hub
 

@@ -86,6 +86,7 @@ from .formatting import (
 from .api import GitLabAPI, ACTIVITY_TTL
 from .router import MultiAPI, host_problem
 from .github_api import is_github_key
+from .watch import hold_reasons, is_stale, live_watches, mr_ref, start as start_watch
 
 
 def _host_label(api, key=None):
@@ -5761,7 +5762,7 @@ class MyWorkScreen(ScreenBase):
         "q": "back", "r": "refresh", "b": "browser", "y": "yank",
         "m": "open_modules",
         "right_square_bracket": "next_panel", "left_square_bracket": "prev_panel",
-        "M": "all_mrs", "P": "all_pipelines",
+        "M": "all_mrs", "P": "all_pipelines", "w": "watch",
     }
 
     PANEL_IDS = ["work-favs", "work-mrs", "work-deploys"]
@@ -5774,6 +5775,7 @@ class MyWorkScreen(ScreenBase):
         self._favs = []
         self._mrs = []
         self._mr_rows = []
+        self._watches = {}
         self._deploys = []
         self._loaded = False
         self._refresh_timer = None
@@ -5788,7 +5790,7 @@ class MyWorkScreen(ScreenBase):
             repos = len({(m.get('project_path') or '') for m in self._mrs})
             pairs += [
                 ("Favorites", str(len(self._favs))),
-                ("Open MRs", f"{len(self._mrs)} · {repos} repos"),
+                ("Open MRs", f"{len(self._mrs)} · {repos} repos · {sum(map(self._stale, self._mrs))} stale"),
             ]
             live = [d for d in self._deploys if d.get('status') not in TERMINAL_STATUSES]
             if live:
@@ -5799,7 +5801,8 @@ class MyWorkScreen(ScreenBase):
         return [
             [("[ ]", "section"), ("enter", "open"),  ("r", "refresh")],
             [("M", "MRs"),       ("P", "pipelines"), ("m", "modules")],
-            [("b", "browser"),   ("y", "copy url"),  ("esc", "quit")],
+            [("b", "browser"),   ("y", "copy url"),  ("w", "watch MR")],
+            [("esc", "quit")],
         ]
 
     def compose(self) -> ComposeResult:
@@ -5845,7 +5848,7 @@ class MyWorkScreen(ScreenBase):
         for tid, cols in (
             ("#work-favs", ("Project", "MRs", "Pipeline", "Active")),
             ("#work-deploys", ("Project", "Tag", "Status", "Age")),
-            ("#work-mrs", ("Project / MR", "Branch", "Title", "Created", "Status")),
+            ("#work-mrs", ("Project / MR", "Created", "Status", "Held by", "Watch", "Title", "Branch")),
         ):
             t = self.query_one(tid, DataTable)
             t.add_columns(*cols)
@@ -5879,6 +5882,7 @@ class MyWorkScreen(ScreenBase):
             self._refreshing = False
             return
         self._mrs = mrs if isinstance(mrs, list) else []
+        await self._load_watches()
         counts = {}
         for m in self._mrs:
             p = m.get('project_path') or ''
@@ -5910,6 +5914,7 @@ class MyWorkScreen(ScreenBase):
             mrs = []
             self.notify(f"Could not load MRs: {e}", severity="error", timeout=4)
         self._mrs = mrs if isinstance(mrs, list) else []
+        await self._load_watches()
         counts = {}
         for m in self._mrs:
             p = m.get('project_path') or ''
@@ -5922,6 +5927,15 @@ class MyWorkScreen(ScreenBase):
         self._loaded = True
         self._populate()
         await self._backfill_favs()
+
+    def _stale(self, m) -> bool:
+        return is_stale(m, self.api.config.watch['stale_days'])
+
+    async def _load_watches(self) -> None:
+        try:
+            self._watches = await asyncio.to_thread(live_watches, self.api.config.watch['dir'])
+        except Exception as e:
+            _dbg(f"mywork watches: {type(e).__name__}: {e}")
 
     def _build_mr_rows(self) -> None:
         groups = {}
@@ -6038,7 +6052,7 @@ class MyWorkScreen(ScreenBase):
                 label = Text(f"▸ {project}", style="bold #f9e2af")
                 if n > 1:
                     label.append(f"  ({n} MRs)", style="dim #a6adc8")
-                t.add_row(label, Text(""), Text(""), Text(""), Text(""))
+                t.add_row(label, *[Text("")] * 6)
             else:
                 m = entry[1]
                 mark = '#' if is_github_key(m.get('project_path')) else '!'
@@ -6048,9 +6062,14 @@ class MyWorkScreen(ScreenBase):
                 created = Text(format_age(m['created_at']) if m.get('created_at') else '—', style="dim italic")
                 ps = m.get('head_pipeline_status')
                 badge = status_badge(ps) if ps else _mr_state_badge(m.get('state'), m)
-                t.add_row(iid, branch, title, created, badge)
+                stale = self._stale(m)
+                held = Text(", ".join(hold_reasons(m)) or ("nothing" if stale else ""), style="#f38ba8" if stale else "dim")
+                if stale:
+                    created.stylize("not dim #f38ba8")
+                watched = Text("● live", style="#a6e3a1") if mr_ref(m) in self._watches else Text("")
+                t.add_row(iid, created, badge, held, watched, title, branch)
         if not self._mr_rows:
-            t.add_row(Text("no open MRs", style="dim italic"), Text(""), Text(""), Text(""), Text(""))
+            t.add_row(Text("no open MRs", style="dim italic"), *[Text("")] * 6)
         if prev:
             try:
                 t.move_cursor(row=min(prev, t.row_count - 1))
@@ -6174,6 +6193,23 @@ class MyWorkScreen(ScreenBase):
         f = self._focused()
         if f and copy_to_clipboard(self._url_for(f)):
             self.notify("Copied URL", timeout=2)
+
+    async def action_watch(self) -> None:
+        f = self._focused()
+        if not f or f[0] != 'mr':
+            self.notify("Select an MR first", timeout=2)
+            return
+        ref = mr_ref(f[1])
+        await self._load_watches()
+        if ref in self._watches:
+            self.notify(f"{ref} already has a watch", timeout=3)
+            return
+        try:
+            await asyncio.to_thread(start_watch, self.api.config.watch, f[1])
+        except Exception as e:
+            self.notify(f"Could not start a watch: {e}", severity="error", timeout=5)
+            return
+        self.notify(f"Watch started in tmux window {ref}", timeout=4)
 
 
 class CommitListScreen(ScreenBase):

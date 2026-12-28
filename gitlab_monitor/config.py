@@ -378,6 +378,13 @@ REVIEWS_DEFAULTS = {
     'settle_minutes': 10,
 }
 
+WATCH_DEFAULTS = {
+    'command': [],
+    'cwd': '~',
+    'dir': None,
+    'stale_days': 3,
+}
+
 JIRA_DEFAULTS = {
     'enabled': False,
     'base': None,
@@ -596,6 +603,12 @@ class Config:
         reviews = self.reviews
         reviews['enabled'] = bool(enabled)
         self.save_config(reviews=reviews)
+
+    @property
+    def watch(self) -> Dict[str, Any]:
+        merged = dict(WATCH_DEFAULTS)
+        merged.update(self._config.get('watch') or {})
+        return merged
 
     @property
     def jira(self) -> Dict[str, Any]:

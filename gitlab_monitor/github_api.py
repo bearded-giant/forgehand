@@ -505,6 +505,7 @@ class GitHubAPI:
             'state': self._pr_state(pr),
             'draft': bool(pr.get('draft')),
             'merge_status': pr.get('mergeable_state'),
+            'detailed_merge_status': None,
             'source_branch': head.get('ref') or '',
             'target_branch': base.get('ref') or '',
             'created_at': pr.get('created_at'),
@@ -568,6 +569,7 @@ class GitHubAPI:
             'state': state,
             'draft': bool(n.get('isDraft')),
             'merge_status': (n.get('mergeable') or '').lower() or None,
+            'detailed_merge_status': None,
             'source_branch': n.get('headRefName') or '',
             'target_branch': n.get('baseRefName') or '',
             'created_at': n.get('createdAt'),
@@ -626,6 +628,9 @@ class GitHubAPI:
 
     def get_my_merge_requests(self, state='opened', limit=50, days=None, created_after=None, get_all=False):
         q = f'is:pr author:@me {_SEARCH_STATE.get(state, "")} sort:updated-desc'
+        if state == 'opened':
+            # an archived repo is read-only: its open PRs can never merge
+            q += ' archived:false'
         if days is not None:
             q += f' updated:>={_date_days_ago(days)}'
         if created_after:

@@ -453,6 +453,7 @@ class GitLabAPI:
             'state': mr.state,
             'draft': bool(getattr(mr, 'draft', False) or getattr(mr, 'work_in_progress', False)),
             'merge_status': getattr(mr, 'merge_status', None) or getattr(mr, 'detailed_merge_status', None),
+            'detailed_merge_status': getattr(mr, 'detailed_merge_status', None),
             'source_branch': mr.source_branch,
             'target_branch': mr.target_branch,
             'created_at': mr.created_at,
