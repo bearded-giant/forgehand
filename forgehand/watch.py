@@ -75,7 +75,7 @@ def start(settings, m):
     if not command:
         raise RuntimeError('set watch.command in config.json')
     if not os.environ.get('TMUX'):
-        raise RuntimeError('glmon is not running inside tmux')
+        raise RuntimeError('forgehand is not running inside tmux')
     fields = {'{url}': m.get('web_url') or '', '{branch}': m.get('source_branch') or '', '{ref}': mr_ref(m)}
     argv = []
     for part in command:

@@ -19,7 +19,7 @@ Tiny calculator package + multi-stage CI w/ mixed outcomes + 3 MRs (passing / dr
    ```bash
    git clone git@gitlab.com:<USER>/glmon-demo.git ~/Desktop/glmon-demo
    cd ~/Desktop/glmon-demo
-   cp -r /path/to/gitlab-monitor/demo-seed/. .
+   cp -r /path/to/forgehand/demo-seed/. .
    git add . && git commit -m "initial: calculator + ci pipeline"
    git push -u origin main
    ```
@@ -37,14 +37,14 @@ Result: 3 MRs (!1 passing, !2 draft+failing, !3 typing-fail), `main` w/ green pi
 GITLAB_URL=https://gitlab.com \
 GITLAB_TOKEN=<gl.com PAT> \
 GITLAB_PROJECT=<USER>/glmon-demo \
-glmon
+forgehand
 ```
 
 Conventions:
 
 - **Terminal size:** 180x50 (or whatever fits content + breadcrumb)
-- **Theme:** Catppuccin Mocha (glmon default)
-- **Save to:** `glmon-assets/<Purpose-Description>.png`
+- **Theme:** Catppuccin Mocha (forgehand default)
+- **Save to:** `forgehand-assets/<Purpose-Description>.png`
 - **Naming:** `Pipeline-list.png`, `MR-detail.png`, `Quick-status-toggle.png` — describe content, not screen class
 - **Format:** PNG, no transparency, scale 1x (Retina = 2x is fine, GitHub downscales)
 
@@ -59,11 +59,11 @@ Gives ~20-30s window of pending → running before jobs finish.
 
 ## Refresh README references
 
-After dropping new PNGs in `glmon-assets/`, update `README.md`:
+After dropping new PNGs in `forgehand-assets/`, update `README.md`:
 
 - Hero img near top (HTML `<p align="center">` block, width 900)
-- Inline section imgs use markdown `![alt](glmon-assets/file.png)`
-- Verify no orphans: `for f in glmon-assets/*.png; do grep -q "$(basename $f)" README.md || echo "UNREF: $f"; done`
+- Inline section imgs use markdown `![alt](forgehand-assets/file.png)`
+- Verify no orphans: `for f in forgehand-assets/*.png; do grep -q "$(basename $f)" README.md || echo "UNREF: $f"; done`
 
 ## Demo seed maintenance
 
@@ -107,9 +107,9 @@ git push gitlab main v1.5.4
 
 | Path | Purpose |
 |------|---------|
-| `gitlab_monitor/tui.py` | Single-file TUI source (~800 LOC) |
-| `gitlab_monitor/config.py` | Config + favorites + MR notes persistence |
-| `glmon-assets/` | README screenshot PNGs |
+| `forgehand/tui.py` | Single-file TUI source (~800 LOC) |
+| `forgehand/config.py` | Config + favorites + MR notes persistence |
+| `forgehand-assets/` | README screenshot PNGs |
 | `demo-seed/` | Bootstrap files for synthetic gitlab.com demo project |
 | `release.sh` | Version bump + tag + push (origin only) |
 | `Makefile` | `install`, `install-dev`, `dev`, `version` targets |

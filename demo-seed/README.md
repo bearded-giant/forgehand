@@ -1,8 +1,8 @@
 # glmon-demo
 
-Sample project used to generate screenshots for [gitlab-monitor](https://github.com/bearded-giant/gitlab-tools).
+Sample project used to generate screenshots for [forgehand](https://github.com/bearded-giant/gitlab-tools).
 
-Tiny calculator package with a CI pipeline that exercises multiple stages, mixed job outcomes, and manual deploys — gives `glmon` something realistic to render.
+Tiny calculator package with a CI pipeline that exercises multiple stages, mixed job outcomes, and manual deploys — gives `forgehand` something realistic to render.
 
 ## Pipeline shape
 

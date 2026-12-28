@@ -101,7 +101,7 @@ def notify(reason, mr):
     try:
         if tn:
             subprocess.run([tn, '-title', title, '-message', message, '-sound', sound,
-                            '-open', mr['web_url'], '-group', f"glmon-{_key(mr)}"],
+                            '-open', mr['web_url'], '-group', f"forgehand-{_key(mr)}"],
                            capture_output=True, timeout=4)
             return
         safe_t = title.replace('"', "'")
@@ -247,7 +247,7 @@ def resolve_mr(api, ref):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog='glmon-reviewd', description='glmon assigned-review poller (one tick per run)')
+    ap = argparse.ArgumentParser(prog='forgehand-reviewd', description='forgehand assigned-review poller (one tick per run)')
     ap.add_argument('--once', action='store_true', help='run one tick (default)')
     ap.add_argument('--dry-run', action='store_true', help='print the queue and exit')
     ap.add_argument('--limit', type=int, default=None, help='max reviews this tick')

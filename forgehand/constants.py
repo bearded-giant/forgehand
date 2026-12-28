@@ -6,8 +6,8 @@ import os
 from . import __version__
 
 
-_DEBUG_LOG_ENABLED = ".dev" in __version__ and os.environ.get("GLMON_DEBUG_LOG", "").lower() != "off"
-_DEBUG_LOG_PATH = os.environ.get("GLMON_DEBUG_LOG") or "/tmp/glmon-debug.log"
+_DEBUG_LOG_ENABLED = ".dev" in __version__ and os.environ.get("FORGEHAND_DEBUG_LOG", "").lower() != "off"
+_DEBUG_LOG_PATH = os.environ.get("FORGEHAND_DEBUG_LOG") or "/tmp/forgehand-debug.log"
 
 
 def _env_int(name, default):
@@ -26,14 +26,14 @@ DEFAULT_PIPELINE_AGE_DAYS = 3
 COMMIT_WINDOW_CYCLE = [1, 3, 7]
 DEFAULT_COMMIT_WINDOW_DAYS = 1
 
-PIPELINE_REFRESH_INTERVAL = _env_int('GLMON_PIPELINE_REFRESH_INTERVAL', 120)
+PIPELINE_REFRESH_INTERVAL = _env_int('FORGEHAND_PIPELINE_REFRESH_INTERVAL', 120)
 # dashboard GraphQL runs ~600 DB queries per call server-side; keep MR lists off a fast pipeline cadence
-MR_REFRESH_INTERVAL = _env_int('GLMON_MR_REFRESH_INTERVAL', 120)
-JOB_REFRESH_INTERVAL = _env_int('GLMON_JOB_REFRESH_INTERVAL', 120)
-LOG_META_REFRESH_INTERVAL = _env_int('GLMON_LOG_REFRESH_INTERVAL', 5)
-LOG_TRACE_REFRESH_INTERVAL = _env_int('GLMON_TRACE_REFRESH_INTERVAL', 2)
-LOG_FETCH_TIMEOUT = _env_int('GLMON_FETCH_TIMEOUT', 30)
-IDLE_PAUSE_MINUTES = _env_int('GLMON_IDLE_PAUSE_MINUTES', 15)
+MR_REFRESH_INTERVAL = _env_int('FORGEHAND_MR_REFRESH_INTERVAL', 120)
+JOB_REFRESH_INTERVAL = _env_int('FORGEHAND_JOB_REFRESH_INTERVAL', 120)
+LOG_META_REFRESH_INTERVAL = _env_int('FORGEHAND_LOG_REFRESH_INTERVAL', 5)
+LOG_TRACE_REFRESH_INTERVAL = _env_int('FORGEHAND_TRACE_REFRESH_INTERVAL', 2)
+LOG_FETCH_TIMEOUT = _env_int('FORGEHAND_FETCH_TIMEOUT', 30)
+IDLE_PAUSE_MINUTES = _env_int('FORGEHAND_IDLE_PAUSE_MINUTES', 15)
 
 STATUS_STYLES = {
     'success':  ('bold #a6e3a1', ' success '),
@@ -100,4 +100,4 @@ LOGO = r"""
  |___/
 """
 
-REPO_URL = "https://github.com/bearded-giant/gitlab-monitor"
+REPO_URL = "https://github.com/bearded-giant/forgehand"

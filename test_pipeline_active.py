@@ -4,8 +4,8 @@ from pathlib import Path
 
 from textual.app import App
 
-from gitlab_monitor.tui import PipelineListScreen
-from gitlab_monitor.config import OpenTabs
+from forgehand.tui import PipelineListScreen
+from forgehand.config import OpenTabs
 
 
 class _Recent:

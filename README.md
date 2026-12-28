@@ -1,9 +1,9 @@
-# GitLab Monitor - K9s for GitLab
+# Forgehand - K9s for GitLab and GitHub
 
-A K9s-style Terminal User Interface for GitLab. Real-time pipeline monitoring, cross-project merge request triage, a per-project dashboard, commit and tag browsing, and quick actions (merge an MR, create a tag, roll a deploy back to a previous tag) — all without leaving the terminal.
+A K9s-style Terminal User Interface for GitLab and GitHub. Real-time pipeline monitoring, cross-project merge request triage, a per-project dashboard, commit and tag browsing, and quick actions (merge an MR, create a tag, roll a deploy back to a previous tag) — all without leaving the terminal.
 
 <p align="center">
-  <a href="glmon-assets/Pipeline-list.png"><img src="glmon-assets/Pipeline-list.png" alt="glmon pipeline list" width="900"></a>
+  <a href="forgehand-assets/Pipeline-list.png"><img src="forgehand-assets/Pipeline-list.png" alt="forgehand pipeline list" width="900"></a>
 </p>
 
 ## Installation
@@ -12,15 +12,15 @@ A K9s-style Terminal User Interface for GitLab. Real-time pipeline monitoring, c
 
 ```bash
 brew tap bearded-giant/tap
-brew install gitlab-monitor
+brew install forgehand
 ```
 
-The Homebrew build is a single `glmon` binary. The background commands, `glmon-reviewd` (review poller) and `glmon-jirad` (Jira sync), come only with the source install below.
+The Homebrew build is a single `forgehand` binary. The background commands, `forgehand-reviewd` (review poller) and `forgehand-jirad` (Jira sync), come only with the source install below.
 
 ### From source (development)
 
 ```bash
-cd gitlab-monitor
+cd forgehand
 make install        # release version from pyproject.toml
 make install-dev    # bakes a dev build, version becomes 1.5.15.dev0+<7sha>[.dirty]
 make dev            # editable install (-e), source changes auto-apply
@@ -28,20 +28,20 @@ make version        # print the dev version that install-dev would use
 make test           # run the test suite (uv pulls pytest in on the fly)
 ```
 
-`make install-dev` rewrites the version in `pyproject.toml` temporarily so the installed package carries a sha-tagged dev version. `glmon --version` confirms which build is running. The LoadingScreen splash also shows the version.
+`make install-dev` rewrites the version in `pyproject.toml` temporarily so the installed package carries a sha-tagged dev version. `forgehand --version` confirms which build is running. The LoadingScreen splash also shows the version.
 
 ### Debug logging (dev builds)
 
-Dev builds (any version containing `.dev`) automatically write to `/tmp/glmon-debug.log`. Useful for verifying which screen mounted, when loading indicators fire, and any silent exceptions in the status-bar update path.
+Dev builds (any version containing `.dev`) automatically write to `/tmp/forgehand-debug.log`. Useful for verifying which screen mounted, when loading indicators fire, and any silent exceptions in the status-bar update path.
 
 ```bash
 make install-dev
-glmon            # use normally
-tail -f /tmp/glmon-debug.log
+forgehand            # use normally
+tail -f /tmp/forgehand-debug.log
 ```
 
-- Override path: `GLMON_DEBUG_LOG=/some/other/path glmon`
-- Disable on a dev build: `GLMON_DEBUG_LOG=off glmon`
+- Override path: `FORGEHAND_DEBUG_LOG=/some/other/path forgehand`
+- Disable on a dev build: `FORGEHAND_DEBUG_LOG=off forgehand`
 - Release builds (e.g. `1.5.15`) never log regardless of env
 
 ## Configuration
@@ -61,11 +61,11 @@ GitHub:
 export GITHUB_TOKEN=ghp_...        # classic PAT with repo scope, or a fine-grained token
 ```
 
-With no `GITHUB_TOKEN` and no token file, glmon asks `gh auth token`, so a `gh auth login` is enough on a laptop. Set both hosts and every cross-project screen (My Work, MR dashboard, Reviews, My Pipelines, project picker) reads from both at once.
+With no `GITHUB_TOKEN` and no token file, forgehand asks `gh auth token`, so a `gh auth login` is enough on a laptop. Set both hosts and every cross-project screen (My Work, MR dashboard, Reviews, My Pipelines, project picker) reads from both at once.
 
 ### GitHub projects
 
-A GitHub repo is addressed as `gh:owner/repo` everywhere a GitLab project path goes: favorites, `-p`, `GITLAB_PROJECT`, MR notes, review files, `glmon-jirad --mr gh:owner/repo#12`. The same screens work on it with these differences.
+A GitHub repo is addressed as `gh:owner/repo` everywhere a GitLab project path goes: favorites, `-p`, `GITLAB_PROJECT`, MR notes, review files, `forgehand-jirad --mr gh:owner/repo#12`. The same screens work on it with these differences.
 
 | Screen | On GitHub |
 |--------|-----------|
@@ -79,29 +79,29 @@ A GitHub repo is addressed as `gh:owner/repo` everywhere a GitLab project path g
 ### Optional Environment Variables
 ```bash
 export GITLAB_PROJECT=group/project         # default project (still lands on My Work; -p skips it)
-export GLMON_REVIEWS_DIR=~/dev/reviews      # where the Reviews module keeps local review files
-export GLMON_REVIEWS_ENABLED=0              # kill switch for the auto-review poller (0/false/off)
+export FORGEHAND_REVIEWS_DIR=~/dev/reviews      # where the Reviews module keeps local review files
+export FORGEHAND_REVIEWS_ENABLED=0              # kill switch for the auto-review poller (0/false/off)
 ```
 
 #### Refresh Tuning (per-view, optional)
-Override default refresh cadences for each view. Useful when GitLab traces are large and the log view auto-refresh appears stalled — bump `GLMON_FETCH_TIMEOUT` and/or `GLMON_TRACE_REFRESH_INTERVAL` so the trace GET completes before the next tick.
+Override default refresh cadences for each view. Useful when GitLab traces are large and the log view auto-refresh appears stalled — bump `FORGEHAND_FETCH_TIMEOUT` and/or `FORGEHAND_TRACE_REFRESH_INTERVAL` so the trace GET completes before the next tick.
 
 ```bash
-export GLMON_PIPELINE_REFRESH_INTERVAL=120  # pipeline lists, MR detail, home, tags refresh (default: 120s)
-export GLMON_MR_REFRESH_INTERVAL=120        # MR lists, dashboard, reviews refresh (default: 120s)
-export GLMON_JOB_REFRESH_INTERVAL=120       # job list refresh (default: 120s)
-export GLMON_LOG_REFRESH_INTERVAL=5         # log view: status/duration meta tick (default: 5s)
-export GLMON_TRACE_REFRESH_INTERVAL=2       # log view: trace fetch cadence (default: 2s)
-export GLMON_FETCH_TIMEOUT=30               # per-fetch timeout in log view (default: 30s)
-export GLMON_IDLE_PAUSE_MINUTES=15          # pause all auto-refresh after this long with no input; 0 disables (default: 15)
+export FORGEHAND_PIPELINE_REFRESH_INTERVAL=120  # pipeline lists, MR detail, home, tags refresh (default: 120s)
+export FORGEHAND_MR_REFRESH_INTERVAL=120        # MR lists, dashboard, reviews refresh (default: 120s)
+export FORGEHAND_JOB_REFRESH_INTERVAL=120       # job list refresh (default: 120s)
+export FORGEHAND_LOG_REFRESH_INTERVAL=5         # log view: status/duration meta tick (default: 5s)
+export FORGEHAND_TRACE_REFRESH_INTERVAL=2       # log view: trace fetch cadence (default: 2s)
+export FORGEHAND_FETCH_TIMEOUT=30               # per-fetch timeout in log view (default: 30s)
+export FORGEHAND_IDLE_PAUSE_MINUTES=15          # pause all auto-refresh after this long with no input; 0 disables (default: 15)
 ```
 
-Only the screen you're looking at polls. Screens further back in the stack pause until you return to them. After `GLMON_IDLE_PAUSE_MINUTES` without a key or mouse event, auto-refresh stops and any key picks it back up, so a glmon left open overnight doesn't keep hitting GitLab.
+Only the screen you're looking at polls. Screens further back in the stack pause until you return to them. After `FORGEHAND_IDLE_PAUSE_MINUTES` without a key or mouse event, auto-refresh stops and any key picks it back up, so a forgehand left open overnight doesn't keep hitting GitLab.
 
 The log view splits refresh into a meta tick (job status + duration via a small JSON GET) and a trace tick that asks GitLab only for the log bytes it hasn't seen yet (an HTTP Range request). Both stay cheap, so the trace tick can run every couple of seconds without piling up multi-MB downloads.
 
 ### Config File (Optional)
-Configuration can also be stored in `~/.config/gitlab-monitor/config.json`:
+Configuration can also be stored in `~/.config/forgehand/config.json`:
 ```json
 {
   "gitlab_url": "https://gitlab.example.com",
@@ -124,24 +124,27 @@ Configuration can also be stored in `~/.config/gitlab-monitor/config.json`:
 
 The `watch` block drives the **My Open MRs** panel. An MR open for `stale_days` or longer turns red, and **Held by** says why it has not merged: draft, conflicts, red checks, open threads, changes requested, needs approval. `w` runs `command` for the selected MR in a new background tmux window, started in `cwd`. `{url}`, `{branch}` and `{ref}` (`repo!12`, `repo#12`) are filled in, and no shell reads them. With no `command` the key only says so. `dir` is where running watchers leave `watch-*.json` files holding `pid` and `ref`; an MR whose watcher process is alive (its command line has `--wait`) shows `● live`.
 
-The `reviews` block drives the Reviews module and its poller (see view 13). Every key is optional and falls back to the value shown. An optional `jira` block drives `glmon-jirad` (see [Jira Sync](#jira-sync)).
+The `reviews` block drives the Reviews module and its poller (see view 13). Every key is optional and falls back to the value shown. An optional `jira` block drives `forgehand-jirad` (see [Jira Sync](#jira-sync)).
 
-Note: Never put a token in `config.json`. Use the `GITLAB_TOKEN` / `GITHUB_TOKEN` environment variables, or for non-interactive runs (the pollers under launchd) a `~/.config/gitlab-monitor/token` or `~/.config/gitlab-monitor/github_token` file with mode 600.
+Note: Never put a token in `config.json`. Use the `GITLAB_TOKEN` / `GITHUB_TOKEN` environment variables, or for non-interactive runs (the pollers under launchd) a `~/.config/forgehand/token` or `~/.config/forgehand/github_token` file with mode 600.
 
 ## Quick Start
 
-After installation, the tool is available as `gitlab-monitor` or `glmon` (short alias):
+After installation, the tool is available as `forgehand` or `fh` (short alias).
+
+`gitlab-monitor`, `glmon`, `glmon-reviewd`, `glmon-jirad` and `GLMON_*` variables are aliases from the project's former name. The first run moves `~/.config/gitlab-monitor` and `~/.cache/glmon` to `~/.config/forgehand` and `~/.cache/forgehand`, leaving links at the old paths.
+
 
 ```bash
-glmon                                # lands on My Work (cross-project home)
-glmon -p group/subgroup/project      # skip the home, jump straight into a project
-glmon -p gh:owner/repo               # same, for a GitHub repo
-glmon --days 7                       # default pipeline window: 7 days (default: 3)
-glmon -p group/project --days 30     # combined
-glmon -p group/project -B            # pre-filter pipelines to the CWD git branch
+forgehand                                # lands on My Work (cross-project home)
+forgehand -p group/subgroup/project      # skip the home, jump straight into a project
+forgehand -p gh:owner/repo               # same, for a GitHub repo
+forgehand --days 7                       # default pipeline window: 7 days (default: 3)
+forgehand -p group/project --days 30     # combined
+forgehand -p group/project -B            # pre-filter pipelines to the CWD git branch
 ```
 
-By default `glmon` opens **My Work** — your starred repos, your open MRs grouped by repository, and the tag deploys you pushed, pulled across every project. Press `m` (or `tab`) anywhere to open the module switcher and jump to the Project Hub, MRs, Pipelines, Tags, or Reviews. Pass `-p` to skip the home entirely and drop straight into a project's pipeline list. `GITLAB_PROJECT` only sets a default project; it doesn't skip the home.
+By default `forgehand` opens **My Work** — your starred repos, your open MRs grouped by repository, and the tag deploys you pushed, pulled across every project. Press `m` (or `tab`) anywhere to open the module switcher and jump to the Project Hub, MRs, Pipelines, Tags, or Reviews. Pass `-p` to skip the home entirely and drop straight into a project's pipeline list. `GITLAB_PROJECT` only sets a default project; it doesn't skip the home.
 
 ### CLI Arguments
 
@@ -180,7 +183,7 @@ The default landing screen. Three panels: your **Favorites** (starred repos), **
 
 ### 2. Module Switcher
 
-![Module switcher](glmon-assets/Module-selector.png)
+![Module switcher](forgehand-assets/Module-selector.png)
 
 Press `m` or `tab` from any home screen to switch modules. Six of them:
 
@@ -197,11 +200,11 @@ Navigate with `↑↓` or `j/k`, `enter` to confirm. Number keys `1`-`6` jump di
 
 ### 3. Project Picker (Project Hub and Tags modules)
 
-![Project picker](glmon-assets/Project-list.png)
+![Project picker](forgehand-assets/Project-list.png)
 
 Defaults to **Favorites** view if any projects are starred (fast, no full project listing). Press `a` to toggle to **All** projects (sorted by last activity, favorites pinned to top). A leading `*` column marks starred projects. Type to filter, Enter to select, `s` to star/unstar.
 
-Favorites persist to `~/.config/gitlab-monitor/favorites.json`.
+Favorites persist to `~/.config/forgehand/favorites.json`.
 
 ### 4. Project Hub
 
@@ -211,7 +214,7 @@ Cycle the focused panel with `[` and `]`, `enter` opens the highlighted row, and
 
 ### 5. Pipeline List View
 
-![Pipeline list](glmon-assets/Pipeline-list.png)
+![Pipeline list](forgehand-assets/Pipeline-list.png)
 
 Shows recent pipelines with ID, status (color-coded), branch, creation time, and commit SHA. Defaults to the last 3 days to keep load fast on busy projects. Press `t` to cycle window: `3d -> 7d -> 30d -> all`. Current window shown in breadcrumb. `M` jumps to this project's MRs, `P` to your pipelines.
 
@@ -219,15 +222,15 @@ The list opens on **active** pipelines only, meaning anything that hasn't finish
 
 K9s-style filter bar — press `/` to filter by branch or user:
 
-![Filter bar](glmon-assets/K9s-filtering.png)
+![Filter bar](forgehand-assets/K9s-filtering.png)
 
 `s` cycles a status filter (all / running / pending) and `f` toggles failed-only, so you can narrow the list without typing a filter. Either one overrides the active filter while it's set:
 
-![Status quick toggle](glmon-assets/Quick-status-toggle.png)
+![Status quick toggle](forgehand-assets/Quick-status-toggle.png)
 
 ### 6. Job List View
 
-![Job list](glmon-assets/Pipeline-job.png)
+![Job list](forgehand-assets/Pipeline-job.png)
 
 Shows all jobs in a pipeline grouped by stage (build, test, deploy, cleanup) with color-coded status and duration. Child/downstream pipelines show up as bridge rows; `enter` on one drills into that pipeline, even across projects.
 
@@ -235,7 +238,7 @@ Opening a pipeline here also pins it as a tab. The tab strip under the breadcrum
 
 ### 7. Job Detail View
 
-![Job detail with logs](glmon-assets/Pipeline-job-logs.png)
+![Job detail with logs](forgehand-assets/Pipeline-job-logs.png)
 
 Shows job logs with a live status/duration info bar, failure summary at top (for failed jobs), full trace, and error line highlighting. Log output streams incrementally as the job runs.
 
@@ -244,7 +247,7 @@ Press `f` in the job list for a quick view of the pipeline's failed jobs with th
 
 ### 9. Merge Requests
 
-![My MRs grouped by project](glmon-assets/MR-assigned-open-project-grouped.png)
+![My MRs grouped by project](forgehand-assets/MR-assigned-open-project-grouped.png)
 
 Module `3` opens the **MR dashboard**, a terminal take on GitLab's merge request homepage. The **Active** tab has the same sections GitLab shows: Returned to you, Review requested, and Your merge requests, then (collapsed, below an "excluded from active count" divider) Waiting for author or assignee, Waiting for approvals, Approved by you, and Approved by others. The **Merged** tab lists Reviews and Your merge requests merged in the last 14 days. Section counts and the Active/Merged totals in the header match the web page. Each row carries GitLab's status badge for its section (Draft, Reviewers needed, Requested, Changes requested, N approvals required, Ready to merge, and so on), the reviewers with their review state (`✓` approved, `✗` changes requested, `✎` commented, `…` review started, `·` not yet), resolved threads, approvals, and the head pipeline. `enter` on a section header folds it, `enter` on an MR opens detail, and `t` steps through Active, Merged, and List; the key label names the tab you'll land on and the footer names the one you're on. Sections show their 20 most recent MRs, with a "more" row that opens the same view in GitLab. The whole dashboard refreshes in three GraphQL requests no matter how many MRs it holds.
 
@@ -252,21 +255,21 @@ The **List** tab is the flat **My MRs** view: the MRs you authored, grouped by r
 
 ### 10. Merge Request Detail
 
-![MR detail](glmon-assets/MR-detail.png)
+![MR detail](forgehand-assets/MR-detail.png)
 
 Title, description, author, source/target branches, pipeline status, and approval state. Drill into pipelines (`p`) or commits (`k`) from here. Quick actions: merge (`M`), approve (`a`), and close (`x`) each ask for a confirm first; assign (`u`) opens a filterable list of the project's users, cached locally for a day (`ctrl+r` in the list reloads it); toggle auto-merge / merge-when-pipeline-succeeds (`A`) applies right away; comment (`c`) opens a multi-line box (`ctrl+s` posts, `esc` cancels). Discussions render as markdown: headings, lists, links, code blocks, and `diff`/`suggestion` blocks in red and green. HTML from bots like Greptile is converted, and inline comments show their `file:line`. When Greptile has reviewed the MR, a pane on the right (30% of the width) shows its confidence score, when the summary comment was last updated, and the summary text; diagrams are dropped since a terminal can't draw them. Under that, its findings list by review (review numbers follow the commits Greptile left findings on, so a clean review in between isn't counted), each with its time, priority, `file:line`, and open or resolved status. Resolved findings show only their title until `f`. The summary comment moves out of the discussion list; finding threads stay there with your replies. MRs without Greptile notes get the full width. `<details>` sections start collapsed the way GitLab shows them; `e` expands or collapses them all. `f` toggles resolved discussions, `t` toggles the 2-minute auto-refresh, and `g` jumps to another MR by number. When a local review file exists for the MR, a `Review:` line sits between approvals and the description showing current or stale, the review time, unread, and whether it has been posted; `v` opens it in a modal (`q` closes). `R` runs an adversarial review for this MR now, whether or not one exists; the section updates on the next refresh.
 
 Every MR you open becomes a tab, up to 5 across all projects (the oldest drops off). The strip under the breadcrumb shows them numbered on this screen and on the MR lists: `→` and `←` (or `]` and `[`) cycle, `1`-`5` or a click jumps, `X` closes the current tab. Tabs survive quitting the app.
 
-![MR commits](glmon-assets/MR-commits.png)
+![MR commits](forgehand-assets/MR-commits.png)
 
 ### 11. MR Notes
 
-Local-only notes per MR (`~/.config/gitlab-monitor/mr_notes.json`). Press `n` from the MR list:
+Local-only notes per MR (`~/.config/forgehand/mr_notes.json`). Press `n` from the MR list:
 
 | Create | Edit |
 |--------|------|
-| ![Create note](glmon-assets/MR-note-create.png) | ![Edit note](glmon-assets/MR-note-edit.png) |
+| ![Create note](forgehand-assets/MR-note-create.png) | ![Edit note](forgehand-assets/MR-note-edit.png) |
 
 Notes survive across runs and inline into the markdown export as blockquotes.
 
@@ -297,7 +300,7 @@ Keys: `v` opens the review file in a markdown modal (`q` closes, `y` copies the 
 
 #### The poller
 
-`glmon-reviewd` is a one-shot command: it lists your assigned MRs, skips drafts and anything pushed to in the last `settle_minutes`, and for each MR with no review file (or a review file whose sha no longer matches the head) it runs
+`forgehand-reviewd` is a one-shot command: it lists your assigned MRs, skips drafts and anything pushed to in the last `settle_minutes`, and for each MR with no review file (or a review file whose sha no longer matches the head) it runs
 
 ```
 claude -p "/grill <mr url>" --model <reviews.model> --output-format json
@@ -310,25 +313,25 @@ MRs you have already approved but never reviewed get a zero-cost baseline file (
 Run it by hand:
 
 ```bash
-glmon-reviewd --dry-run          # print the queue with reasons, run nothing
-glmon-reviewd --once             # one tick (the default)
-glmon-reviewd --mr group/project!123   # review one MR now, ignoring the filters
-glmon-reviewd --status
+forgehand-reviewd --dry-run          # print the queue with reasons, run nothing
+forgehand-reviewd --once             # one tick (the default)
+forgehand-reviewd --mr group/project!123   # review one MR now, ignoring the filters
+forgehand-reviewd --status
 ```
 
 Schedule it with launchd (every 5 minutes, one instance at a time):
 
 ```bash
-cp launchd/com.bryan.glmon-reviewd.plist ~/Library/LaunchAgents/
-launchctl load ~/Library/LaunchAgents/com.bryan.glmon-reviewd.plist
-launchctl list | grep glmon
-tail -f ~/.cache/glmon/reviewd.err
+cp launchd/com.bryan.forgehand-reviewd.plist ~/Library/LaunchAgents/
+launchctl load ~/Library/LaunchAgents/com.bryan.forgehand-reviewd.plist
+launchctl list | grep forgehand
+tail -f ~/.cache/forgehand/reviewd.err
 ```
 
 launchd starts the poller with a bare environment, so `GITLAB_TOKEN` from your shell is not there. Put the token in a file only you can read and the poller picks it up when the env var is absent:
 
 ```bash
-printf '%s' "$GITLAB_TOKEN" > ~/.config/gitlab-monitor/token && chmod 600 ~/.config/gitlab-monitor/token
+printf '%s' "$GITLAB_TOKEN" > ~/.config/forgehand/token && chmod 600 ~/.config/forgehand/token
 ```
 
 `glab` (used inside the review) keeps its own token in `~/.config/glab-cli/config.yml`, so it needs nothing extra. Edit the path and username in the plist if they differ.
@@ -336,9 +339,9 @@ printf '%s' "$GITLAB_TOKEN" > ~/.config/gitlab-monitor/token && chmod 600 ~/.con
 Cost control. Each opus review runs a few minutes and about a dollar and a quarter on a small diff; re-reviews are a little cheaper. There is no daily cap. Two switches:
 
 ```bash
-glmon-reviewd --disable          # soft: poller still runs on schedule but exits immediately; R in the TUI still works
-glmon-reviewd --enable
-launchctl unload ~/Library/LaunchAgents/com.bryan.glmon-reviewd.plist   # hard: stop the schedule
+forgehand-reviewd --disable          # soft: poller still runs on schedule but exits immediately; R in the TUI still works
+forgehand-reviewd --enable
+launchctl unload ~/Library/LaunchAgents/com.bryan.forgehand-reviewd.plist   # hard: stop the schedule
 ```
 
 `P` in the Reviews view flips the same soft switch, and the header shows `Auto-review ON/OFF`.
@@ -349,7 +352,7 @@ Browse commits on a project's default branch, reached from the Project Hub's Com
 
 ### 15. Confirmations
 
-![Delete confirm](glmon-assets/MR-delete-confirm.png)
+![Delete confirm](forgehand-assets/MR-delete-confirm.png)
 
 Every write action — merge, close, create tag, rollback, revert — surfaces a `y/N` modal (defaulting to No) before hitting the API.
 
@@ -514,7 +517,7 @@ Keys are case-sensitive (`R` is not `r`) and each screen only handles the keys l
 | `n` | Create / edit local note |
 | `p` | Pipelines for selected MR |
 
-Copying part of a review: click and drag inside the modal to select, then `y` or `ctrl+c` copies the selection (`y` with nothing selected copies the whole review). `ctrl+c` with nothing selected still quits. This applies to any text in glmon, not only reviews. If you want the terminal's own selection instead (Cmd+C), hold Shift while dragging so the terminal keeps the mouse; WezTerm, iTerm2, and kitty all support that.
+Copying part of a review: click and drag inside the modal to select, then `y` or `ctrl+c` copies the selection (`y` with nothing selected copies the whole review). `ctrl+c` with nothing selected still quits. This applies to any text in forgehand, not only reviews. If you want the terminal's own selection instead (Cmd+C), hold Shift while dragging so the terminal keeps the mouse; WezTerm, iTerm2, and kitty all support that.
 
 ### Tags
 
@@ -538,7 +541,7 @@ Copying part of a review: click and drag inside the modal to select, then `y` or
 ## Usage Examples
 
 ### Basic Workflow
-1. Launch with `glmon` (lands on My Work)
+1. Launch with `forgehand` (lands on My Work)
 2. Press `m` then `2` for the Project Hub picker, search or scroll to your project, press Enter
 3. Press `P` to open the project's pipelines and navigate with arrow keys
 4. Press Enter to view jobs in a pipeline
@@ -546,14 +549,14 @@ Copying part of a review: click and drag inside the modal to select, then `y` or
 6. Press `q` to go back up a level
 
 ### Building a Favorites List
-1. Launch `glmon`, press `m` then `2` to open the project picker, then `a` to load all projects
+1. Launch `forgehand`, press `m` then `2` to open the project picker, then `a` to load all projects
 2. Navigate to a project you care about, press `s` to star it
 3. Repeat for other projects
 4. Next launch: starred projects show up on My Work and load instantly in the picker's default Favorites view
 
 ### Jump Straight to a Project
 ```bash
-glmon -p my-group/my-project
+forgehand -p my-group/my-project
 ```
 Skips My Work and the picker, landing on that project's pipelines. Useful for shell aliases or keyboard launchers.
 
@@ -585,7 +588,7 @@ At any level, press `b` to open the current selection in your browser for full G
 
 ## Jira Sync
 
-`glmon-jirad` keeps one Jira ticket per merge request you author, as a side effect of the MR. Open an MR and it creates the ticket and writes the key into the MR title; the ticket then follows the MR (In Progress, In Review once the pipeline is green, Done on merge, Won't fix on close). `glmon-jirad --enable` turns it on and loads a launchd job that runs every five minutes, with no webhook, and `glmon-jirad --lookup` checks the ticket behind any branch or MR.
+`forgehand-jirad` keeps one Jira ticket per merge request you author, as a side effect of the MR. Open an MR and it creates the ticket and writes the key into the MR title; the ticket then follows the MR (In Progress, In Review once the pipeline is green, Done on merge, Won't fix on close). `forgehand-jirad --enable` turns it on and loads a launchd job that runs every five minutes, with no webhook, and `forgehand-jirad --lookup` checks the ticket behind any branch or MR.
 
 Setup, commands, the lookup output, and troubleshooting are in [JIRA_SYNC.md](JIRA_SYNC.md).
 
@@ -613,26 +616,26 @@ PipelineMonitor (App)
 
 Screens dispatch keys via a per-screen `KEY_MAP` (case-sensitive) rather than Textual `BINDINGS`. `GitLabAPI` (`api.py`) wraps every python-gitlab call.
 
-`reviewd.py` is the Reviews poller, installed as the `glmon-reviewd` console script. It shares `Config`, `GitLabAPI`, and the `ReviewFiles` index (`config.py`) with the TUI; the two processes talk only through the review files on disk.
+`reviewd.py` is the Reviews poller, installed as the `forgehand-reviewd` console script. It shares `Config`, `GitLabAPI`, and the `ReviewFiles` index (`config.py`) with the TUI; the two processes talk only through the review files on disk.
 
-`jirad.py` is the Jira sync, installed as `glmon-jirad`. It reuses `Config`, `GitLabAPI`, and reviewd's lock and claude helpers, and talks to Jira's REST API with the standard library. The TUI knows nothing about Jira.
+`jirad.py` is the Jira sync, installed as `forgehand-jirad`. It reuses `Config`, `GitLabAPI`, and reviewd's lock and claude helpers, and talks to Jira's REST API with the standard library. The TUI knows nothing about Jira.
 
 ## Files
 
 | Path | Purpose |
 |------|---------|
-| `~/.config/gitlab-monitor/config.json` | Optional non-token config (url, project, reviews) |
-| `~/.config/gitlab-monitor/token` | Optional 0600 token file, read only when `GITLAB_TOKEN` is unset (launchd poller) |
-| `~/.config/gitlab-monitor/favorites.json` | List of starred project paths |
-| `~/.config/gitlab-monitor/mr_notes.json` | Local per-MR notes |
-| `~/.config/gitlab-monitor/last_view.json` | Last view per module; written as you navigate, but not restored (glmon always opens on My Work) |
+| `~/.config/forgehand/config.json` | Optional non-token config (url, project, reviews) |
+| `~/.config/forgehand/token` | Optional 0600 token file, read only when `GITLAB_TOKEN` is unset (launchd poller) |
+| `~/.config/forgehand/favorites.json` | List of starred project paths |
+| `~/.config/forgehand/mr_notes.json` | Local per-MR notes |
+| `~/.config/forgehand/last_view.json` | Last view per module; written as you navigate, but not restored (forgehand always opens on My Work) |
 | `~/dev/reviews/` (or `reviews.dir`) | Local AI review files, one markdown file per MR; `_locks/` holds per-MR lockfiles while a review runs |
-| `~/.cache/glmon/reviewd.{out,err}` | launchd poller logs; `reviewd-manual.log` for reviews started from the TUI |
-| `~/Library/LaunchAgents/com.bryan.glmon-reviewd.plist` | Poller schedule (copied from `launchd/` in this repo) |
-| `~/.config/gitlab-monitor/jira_token` | Optional 0600 Jira API token, read only when `JIRA_TOKEN` and `JIRA_API_TOKEN` are unset (launchd sync) |
-| `~/.cache/glmon/jirad-state.json` | Last ticket status the sync applied per MR, so unchanged MRs cost no Jira calls |
-| `~/.cache/glmon/jirad.{out,err}` | Jira sync run log (`.out`) and crashes (`.err`) |
-| `~/Library/LaunchAgents/com.bryan.glmon-jirad.plist` | Jira sync schedule, written and loaded by `glmon-jirad --enable` |
+| `~/.cache/forgehand/reviewd.{out,err}` | launchd poller logs; `reviewd-manual.log` for reviews started from the TUI |
+| `~/Library/LaunchAgents/com.bryan.forgehand-reviewd.plist` | Poller schedule (copied from `launchd/` in this repo) |
+| `~/.config/forgehand/jira_token` | Optional 0600 Jira API token, read only when `JIRA_TOKEN` and `JIRA_API_TOKEN` are unset (launchd sync) |
+| `~/.cache/forgehand/jirad-state.json` | Last ticket status the sync applied per MR, so unchanged MRs cost no Jira calls |
+| `~/.cache/forgehand/jirad.{out,err}` | Jira sync run log (`.out`) and crashes (`.err`) |
+| `~/Library/LaunchAgents/com.bryan.forgehand-jirad.plist` | Jira sync schedule, written and loaded by `forgehand-jirad --enable` |
 
 ## Screenshots
 

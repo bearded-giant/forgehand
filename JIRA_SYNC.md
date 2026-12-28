@@ -1,6 +1,6 @@
-# Jira Sync (`glmon-jirad`)
+# Jira Sync (`forgehand-jirad`)
 
-`glmon-jirad` keeps one Jira ticket per merge request you author, as a side effect of the MR. You never touch Jira: open an MR and a ticket shows up, merge it and the ticket closes. GitHub pull requests get the same treatment when `GITHUB_TOKEN` is set; they show up as `gh:owner/repo#12` in the log, and `jira.exclude_namespaces` matches them with the same prefix (`gh:owner`). A bare `gh:` entry skips every GitHub repo.
+`forgehand-jirad` keeps one Jira ticket per merge request you author, as a side effect of the MR. You never touch Jira: open an MR and a ticket shows up, merge it and the ticket closes. GitHub pull requests get the same treatment when `GITHUB_TOKEN` is set; they show up as `gh:owner/repo#12` in the log, and `jira.exclude_namespaces` matches them with the same prefix (`gh:owner`). A bare `gh:` entry skips every GitHub repo.
 
 There's no webhook and no server. Each run lists your MRs, works out what each ticket's status should be from the MR's current state, and fixes whatever drifted. A run missed while the laptop slept gets caught up by the next one, so nothing depends on catching an event.
 
@@ -31,9 +31,9 @@ MRs under a namespace in `jira.exclude_namespaces` are skipped entirely, and so 
 
 ## Setup
 
-`glmon-jirad` ships with the Python package (`make install` from source, which uses pipx), not the Homebrew binary, which only contains `glmon`.
+`forgehand-jirad` ships with the Python package (`make install` from source, which uses pipx), not the Homebrew binary, which only contains `forgehand`.
 
-1. Add a `jira` block to `~/.config/gitlab-monitor/config.json`. Only `base`, `email`, and `project` are required.
+1. Add a `jira` block to `~/.config/forgehand/config.json`. Only `base`, `email`, and `project` are required.
 
    ```json
    "jira": {
@@ -49,7 +49,7 @@ MRs under a namespace in `jira.exclude_namespaces` are skipped entirely, and so 
 2. Put your Jira API token in a file only you can read. The background job runs under launchd, which doesn't see your shell's environment, so an exported token alone isn't enough.
 
    ```bash
-   printf '%s' "$JIRA_API_TOKEN" > ~/.config/gitlab-monitor/jira_token && chmod 600 ~/.config/gitlab-monitor/jira_token
+   printf '%s' "$JIRA_API_TOKEN" > ~/.config/forgehand/jira_token && chmod 600 ~/.config/forgehand/jira_token
    ```
 
    From a shell, `JIRA_TOKEN` or `JIRA_API_TOKEN` work too, and `JIRA_EMAIL` and `JIRA_BASE` override the config block. These are the same names jira-tui reads.
@@ -57,28 +57,28 @@ MRs under a namespace in `jira.exclude_namespaces` are skipped entirely, and so 
 3. Turn it on and check the result.
 
    ```bash
-   glmon-jirad --enable
-   glmon-jirad --status
+   forgehand-jirad --enable
+   forgehand-jirad --status
    ```
 
-   `--enable` also writes `~/Library/LaunchAgents/com.bryan.glmon-jirad.plist` and loads it, so a run happens right away and then every five minutes, including after a reboot. You want `enabled=True`, `launchd=loaded`, and `token=file+env` or `token=file`. If you see `token=env-only(launchd-needs-file)`, step 2 didn't happen.
+   `--enable` also writes `~/Library/LaunchAgents/com.bryan.forgehand-jirad.plist` and loads it, so a run happens right away and then every five minutes, including after a reboot. You want `enabled=True`, `launchd=loaded`, and `token=file+env` or `token=file`. If you see `token=env-only(launchd-needs-file)`, step 2 didn't happen.
 
 4. Watch a run, or push one MR through by hand.
 
    ```bash
-   tail -f ~/.cache/glmon/jirad.out
-   glmon-jirad --dry-run --mr 'group/project!123'
-   glmon-jirad --mr 'group/project!123'
-   glmon-jirad --lookup 'group/project!123'
+   tail -f ~/.cache/forgehand/jirad.out
+   forgehand-jirad --dry-run --mr 'group/project!123'
+   forgehand-jirad --mr 'group/project!123'
+   forgehand-jirad --lookup 'group/project!123'
    ```
 
-   If the job ever gets unloaded while the sync is enabled, the next `--mr` or `--lookup` loads it again. `launchd/com.bryan.glmon-jirad.plist` in this repo is the same job for a manual install.
+   If the job ever gets unloaded while the sync is enabled, the next `--mr` or `--lookup` loads it again. `launchd/com.bryan.forgehand-jirad.plist` in this repo is the same job for a manual install.
 
 ## Commands
 
 | Command | What it does |
 |---------|--------------|
-| `glmon-jirad` or `--once` | one run over your recent MRs |
+| `forgehand-jirad` or `--once` | one run over your recent MRs |
 | `--dry-run` | print what a run would change, write nothing; works while disabled |
 | `--mr <ref>` | sync one MR now, even one created before `--enable`; waits up to 90 seconds if a scheduled run is in progress |
 | `--mr <ref> --summary-file <path>` | same, but use your own bullets for a new ticket's description |
@@ -90,10 +90,10 @@ MRs under a namespace in `jira.exclude_namespaces` are skipped entirely, and so 
 
 ## Checking a ticket
 
-`glmon-jirad --lookup` finds the MR for your current branch and prints the ticket and whether it matches the MR. It only reads.
+`forgehand-jirad --lookup` finds the MR for your current branch and prints the ticket and whether it matches the MR. It only reads.
 
 ```
-$ glmon-jirad --lookup
+$ forgehand-jirad --lookup
 PE-123  In Review  feat: add the thing  https://your-domain.atlassian.net/browse/PE-123
 group/project!77  opened  pipeline success  expects In Review: in sync
 ```
@@ -114,21 +114,21 @@ With no ticket, you get one line saying why: the namespace is excluded, there's 
 
 | Path | Purpose |
 |------|---------|
-| `~/.config/gitlab-monitor/config.json` | the `jira` block |
-| `~/.config/gitlab-monitor/jira_token` | 0600 API token for the launchd job |
-| `~/.cache/glmon/jirad-state.json` | last status applied per MR, so unchanged MRs cost no Jira calls |
-| `~/.cache/glmon/jirad.out` | run log: what each run found, created, and moved, plus `FAILED` lines |
-| `~/.cache/glmon/jirad.err` | crashes only (Python tracebacks) |
-| `~/Library/LaunchAgents/com.bryan.glmon-jirad.plist` | the five-minute job, written by `--enable` |
-| `~/.cache/glmon/_locks/jirad.lock` | held while a run is going, so two runs never create the same ticket |
+| `~/.config/forgehand/config.json` | the `jira` block |
+| `~/.config/forgehand/jira_token` | 0600 API token for the launchd job |
+| `~/.cache/forgehand/jirad-state.json` | last status applied per MR, so unchanged MRs cost no Jira calls |
+| `~/.cache/forgehand/jirad.out` | run log: what each run found, created, and moved, plus `FAILED` lines |
+| `~/.cache/forgehand/jirad.err` | crashes only (Python tracebacks) |
+| `~/Library/LaunchAgents/com.bryan.forgehand-jirad.plist` | the five-minute job, written by `--enable` |
+| `~/.cache/forgehand/_locks/jirad.lock` | held while a run is going, so two runs never create the same ticket |
 
 ## Troubleshooting
 
 | You see | Why | Fix |
 |---------|-----|-----|
-| `jira config missing: token` in `jirad.out` | launchd can't see your shell's token | write `~/.config/gitlab-monitor/jira_token` (setup step 2) |
+| `jira config missing: token` in `jirad.out` | launchd can't see your shell's token | write `~/.config/forgehand/jira_token` (setup step 2) |
 | `jira config missing: base` (or `email`, `project`) | the config block is incomplete | add the key to the `jira` block |
-| a new MR never gets a ticket | it's in an excluded namespace, it predates `--enable`, or the job isn't loaded | `glmon-jirad --lookup <ref>` says which and reloads the job if needed; `--status` shows `launchd=` |
+| a new MR never gets a ticket | it's in an excluded namespace, it predates `--enable`, or the job isn't loaded | `forgehand-jirad --lookup <ref>` says which and reloads the job if needed; `--status` shows `launchd=` |
 | `no transition to 'Done'` | the Jira workflow blocks the move, usually open sub-tasks | close the sub-tasks or move the ticket by hand |
 | `another jirad run holds the lock` | a run was already in progress | nothing; the next run picks the MR up |
 | `jira lookup failed: 404` | the key in the title has no ticket | fix the title, or remove the key and let the sync create one |
@@ -136,4 +136,4 @@ With no ticket, you get one line saying why: the namespace is excluded, there's 
 
 ## Turning it off
 
-`glmon-jirad --disable` turns the sync off, unloads the launchd job, and removes its plist. It doesn't touch existing tickets or MR titles. `--enable` puts everything back.
+`forgehand-jirad --disable` turns the sync off, unloads the launchd job, and removes its plist. It doesn't touch existing tickets or MR titles. `--enable` puts everything back.

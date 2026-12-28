@@ -3,7 +3,7 @@ import asyncio
 from textual.app import App
 from textual.widgets import RichLog
 
-from gitlab_monitor.tui import FailedJobsScreen
+from forgehand.tui import FailedJobsScreen
 
 
 class _Config:

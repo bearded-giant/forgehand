@@ -5,9 +5,9 @@ from pathlib import Path
 from textual.app import App
 from textual.screen import Screen
 
-from gitlab_monitor import tui
-from gitlab_monitor.config import OpenTabs
-from gitlab_monitor.tui import PipelineMonitor, ScreenBase, TagListScreen
+from forgehand import tui
+from forgehand.config import OpenTabs
+from forgehand.tui import PipelineMonitor, ScreenBase, TagListScreen
 
 
 class _Config:
@@ -170,7 +170,7 @@ def test_idle_pauses_polling_until_input(monkeypatch):
 
 
 def test_commit_status_lookup_is_one_request():
-    from gitlab_monitor.api import GitLabAPI
+    from forgehand.api import GitLabAPI
 
     api = GitLabAPI(_Config())
     paths = []
@@ -313,7 +313,7 @@ def test_my_reviews_tick_reuses_settled_row_lookups():
 
 
 def test_mr_subresource_lookups_are_one_request():
-    from gitlab_monitor.api import GitLabAPI
+    from forgehand.api import GitLabAPI
 
     api = GitLabAPI(_Config())
     paths = []

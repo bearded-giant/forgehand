@@ -8,8 +8,8 @@ from types import SimpleNamespace
 import pytest
 from textual.widgets import DataTable
 
-from gitlab_monitor import tui, watch
-from gitlab_monitor.config import WATCH_DEFAULTS
+from forgehand import tui, watch
+from forgehand.config import WATCH_DEFAULTS
 from test_tabs import _App
 
 
@@ -114,7 +114,7 @@ def test_my_work_marks_stale_and_watched_and_w_starts_one(tmp_path, watcher, mon
 
 
 def test_open_prs_of_archived_repos_are_left_out(monkeypatch):
-    from gitlab_monitor.github_api import GitHubAPI
+    from forgehand.github_api import GitHubAPI
     asked = []
     api = GitHubAPI.__new__(GitHubAPI)
     monkeypatch.setattr(api, "_search", lambda q, *a: asked.append(q) or [])

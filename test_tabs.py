@@ -4,8 +4,8 @@ from pathlib import Path
 
 from textual.app import App
 
-from gitlab_monitor import tui
-from gitlab_monitor.config import OpenTabs
+from forgehand import tui
+from forgehand.config import OpenTabs
 
 
 class _Recents:

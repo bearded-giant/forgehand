@@ -308,7 +308,7 @@ class ScreenBase(Screen):
             event.prevent_default()
             event.stop()
             self.app.push_screen(
-                ConfirmModal("Quit gitlab-monitor?", default=True),
+                ConfirmModal("Quit Forgehand?", default=True),
                 lambda ok: self.app.exit() if ok else None,
             )
             return
@@ -3047,14 +3047,14 @@ class ReviewModal(ModalScreen[None]):
 
 
 def _reviewd_argv(*args) -> list:
-    exe = shutil.which('glmon-reviewd')
+    exe = shutil.which('forgehand-reviewd')
     if exe:
         return [exe, *args]
-    return [sys.executable, '-m', 'gitlab_monitor.reviewd', *args]
+    return [sys.executable, '-m', 'forgehand.reviewd', *args]
 
 
 def _spawn_reviewd(*args) -> None:
-    log_dir = Path.home() / '.cache' / 'glmon'
+    log_dir = Path.home() / '.cache' / 'forgehand'
     log_dir.mkdir(parents=True, exist_ok=True)
     log = open(log_dir / 'reviewd-manual.log', 'a')
     subprocess.Popen(_reviewd_argv(*args), stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
@@ -3358,7 +3358,7 @@ class MyReviewsScreen(ScreenBase):
         except Exception as e:
             self.notify(f"Could not start poller: {e}", severity="error", timeout=4)
             return
-        self.notify("Poller tick started — log: ~/.cache/glmon/reviewd-manual.log", timeout=4)
+        self.notify("Poller tick started — log: ~/.cache/forgehand/reviewd-manual.log", timeout=4)
 
     async def action_toggle_auto_review(self) -> None:
         target = not self._auto_review_enabled
@@ -6900,7 +6900,7 @@ class AboutModal(ModalScreen[None]):
 
     def compose(self) -> ComposeResult:
         body = Text()
-        body.append("GitLab Monitor (glmon)\n", style="bold #cdd6f4")
+        body.append("Forgehand\n", style="bold #cdd6f4")
         body.append("\n")
         body.append("version ", style="#6c7086")
         body.append(f"{__version__}\n", style="bold #cdd6f4")
@@ -7271,7 +7271,7 @@ class ModuleModal(ModalScreen[str | None]):
 
 class PipelineMonitor(App):
 
-    TITLE = "glmon"
+    TITLE = "forgehand"
 
     BINDINGS = [
         Binding("ctrl+c", "copy_or_quit", "Quit", show=False, priority=True),
@@ -8104,8 +8104,8 @@ def _detect_cwd_branch() -> str:
 
 
 def main():
-    _dbg(f"=== glmon start version={__version__} argv={sys.argv[1:]!r} ===")
-    parser = argparse.ArgumentParser(prog="glmon", description="GitLab pipeline monitor TUI")
+    _dbg(f"=== forgehand start version={__version__} argv={sys.argv[1:]!r} ===")
+    parser = argparse.ArgumentParser(prog="forgehand", description="Terminal UI for GitLab and GitHub pipelines and merge requests")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("-p", "--project", help="Project path (group/project) to jump into directly")
     parser.add_argument("--days", type=int, default=DEFAULT_PIPELINE_AGE_DAYS,

@@ -1,4 +1,4 @@
-from gitlab_monitor.formatting import _header_layout, _key_lines
+from forgehand.formatting import _header_layout, _key_lines
 
 ROWS = [
     [("r", "refresh"), ("b", "browser"), ("y", "copy url")],

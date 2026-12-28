@@ -1,8 +1,8 @@
 import tempfile
 from pathlib import Path
 
-import gitlab_monitor.jirad as jirad
-from gitlab_monitor.jirad import (
+import forgehand.jirad as jirad
+from forgehand.jirad import (
     pick_title,
     DONE, IN_PROGRESS, IN_REVIEW, WONT_FIX, can_move, desired_status, excluded, find_key,
     jira_summary, load_state, retitle, save_state, summarize, sync_one, tick,
@@ -256,7 +256,7 @@ def test_remote_project_path_forms():
     assert rp('git@gitlab.rechargeapps.net:identity/recharge-auth.git') == ('gitlab.rechargeapps.net', 'identity/recharge-auth')
     assert rp('https://gitlab.rechargeapps.net/engineering/frontend/frontend.git') == ('gitlab.rechargeapps.net', 'engineering/frontend/frontend')
     assert rp('ssh://git@gitlab.rechargeapps.net:2222/g/p.git') == ('gitlab.rechargeapps.net', 'g/p')
-    assert rp('git@github.com:bearded-giant/gitlab-monitor.git') == ('github.com', 'bearded-giant/gitlab-monitor')
+    assert rp('git@github.com:bearded-giant/forgehand.git') == ('github.com', 'bearded-giant/forgehand')
     assert rp('') == (None, None)
 
 
@@ -300,7 +300,7 @@ def test_lookup_lines_without_ticket():
     assert 'merged' in ll(LCFG, 'engineering/app', 'b', _mr(state='merged'), None, None)[0]
     assert 'disabled' in ll({**LCFG, 'enabled': False}, 'engineering/app', 'b', _mr(), None, None)[0]
     old = {**_mr(), 'created_at': '2025-12-31T00:00:00.000Z'}
-    assert 'glmon-jirad --mr engineering/app!1' in ll(LCFG, 'engineering/app', 'b', old, None, None)[0]
+    assert 'forgehand-jirad --mr engineering/app!1' in ll(LCFG, 'engineering/app', 'b', old, None, None)[0]
     new = {**_mr(), 'created_at': '2026-02-01T00:00:00.000Z'}
     assert 'next jirad tick' in ll(LCFG, 'engineering/app', 'b', new, None, None)[0]
 
@@ -336,10 +336,10 @@ def test_token_source_flags_env_only():
 
 
 def test_launchd_plist_runs_once_every_five_minutes():
-    d = jirad.launchd_plist(['/x/bin/glmon-jirad'], Path('/h'))
-    assert d['Label'] == jirad.LAUNCHD_LABEL and d['ProgramArguments'] == ['/x/bin/glmon-jirad', '--once']
+    d = jirad.launchd_plist(['/x/bin/forgehand-jirad'], Path('/h'))
+    assert d['Label'] == jirad.LAUNCHD_LABEL and d['ProgramArguments'] == ['/x/bin/forgehand-jirad', '--once']
     assert d['StartInterval'] == 300 and d['RunAtLoad'] is True
-    assert d['StandardOutPath'] == '/h/.cache/glmon/jirad.out'
+    assert d['StandardOutPath'] == '/h/.cache/forgehand/jirad.out'
     assert d['EnvironmentVariables']['PATH'].startswith('/h/.local/bin:') and d['EnvironmentVariables']['HOME'] == '/h'
 
 
@@ -362,18 +362,28 @@ class FakeLaunchctl:
 def test_schedule_installs_loads_and_is_idempotent():
     plist = Path(tempfile.mkdtemp()) / 'agents' / 'j.plist'
     lc = FakeLaunchctl()
-    assert jirad.schedule(plist, run=lc, exe_argv=['/x/glmon-jirad']) == 'scheduled'
+    assert jirad.schedule(plist, run=lc, exe_argv=['/x/forgehand-jirad']) == 'scheduled'
     assert plist.exists() and lc.calls == ['print', 'bootstrap']
-    assert jirad.schedule(plist, run=lc, exe_argv=['/x/glmon-jirad']) == 'already scheduled'
+    assert jirad.schedule(plist, run=lc, exe_argv=['/x/forgehand-jirad']) == 'already scheduled'
     assert lc.calls[-1] == 'print'
-    assert jirad.schedule(plist, run=lc, exe_argv=['/y/glmon-jirad']) == 'scheduled'
+    assert jirad.schedule(plist, run=lc, exe_argv=['/y/forgehand-jirad']) == 'scheduled'
     assert lc.calls[-2:] == ['bootout', 'bootstrap']
+
+
+def test_schedule_and_unschedule_retire_the_pre_rename_job():
+    for call in (lambda p, lc: jirad.schedule(p, run=lc, exe_argv=['/x/forgehand-jirad']), lambda p, lc: jirad.unschedule(p, run=lc)):
+        plist = Path(tempfile.mkdtemp()) / 'j.plist'
+        old = plist.with_name('com.bryan.glmon-jirad.plist')
+        old.write_text('x')
+        lc = FakeLaunchctl()
+        call(plist, lc)
+        assert not old.exists() and lc.calls[0] == 'bootout'
 
 
 def test_unschedule_unloads_and_removes_plist():
     plist = Path(tempfile.mkdtemp()) / 'j.plist'
     lc = FakeLaunchctl()
-    jirad.schedule(plist, run=lc, exe_argv=['/x/glmon-jirad'])
+    jirad.schedule(plist, run=lc, exe_argv=['/x/forgehand-jirad'])
     jirad.unschedule(plist, run=lc)
     assert not plist.exists() and not lc.loaded
     jirad.unschedule(plist, run=lc)

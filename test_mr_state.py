@@ -4,9 +4,9 @@ from pathlib import Path
 
 from textual.app import App
 
-from gitlab_monitor.api import GitLabAPI
-from gitlab_monitor.config import OpenTabs
-from gitlab_monitor.tui import (
+from forgehand.api import GitLabAPI
+from forgehand.config import OpenTabs
+from forgehand.tui import (
     MyMergeRequestsScreen,
     ProjectMergeRequestsScreen,
     _next_mr_state,

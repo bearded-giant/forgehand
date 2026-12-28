@@ -3,7 +3,7 @@ import asyncio
 from textual.app import App
 from textual.widgets import RichLog
 
-from gitlab_monitor.tui import JobDetailScreen, TagListScreen
+from forgehand.tui import JobDetailScreen, TagListScreen
 
 
 class _Config:

@@ -1,4 +1,4 @@
-from gitlab_monitor.formatting import next_minor_version
+from forgehand.formatting import next_minor_version
 
 
 def test_next_minor_version():

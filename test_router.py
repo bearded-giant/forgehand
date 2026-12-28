@@ -1,6 +1,6 @@
 import pytest
 
-from gitlab_monitor.router import MultiAPI
+from forgehand.router import MultiAPI
 
 
 class _P:
@@ -130,7 +130,7 @@ def test_check_hosts_reports_each_failing_host():
     import gitlab
     import requests
 
-    from gitlab_monitor.router import host_problem
+    from forgehand.router import host_problem
 
     r = _router()
     seen = []

@@ -5,12 +5,12 @@ from pathlib import Path
 from textual.app import App
 from textual.screen import Screen
 
-from gitlab_monitor import tui
-from gitlab_monitor.config import OpenTabs
-from gitlab_monitor.api import GitLabAPI
-from gitlab_monitor.constants import MR_DASHBOARD_LISTS
-from gitlab_monitor.formatting import _dashboard_badge, _reviewers_text
-from gitlab_monitor.tui import MRDashboardScreen, MyMergeRequestsScreen
+from forgehand import tui
+from forgehand.config import OpenTabs
+from forgehand.api import GitLabAPI
+from forgehand.constants import MR_DASHBOARD_LISTS
+from forgehand.formatting import _dashboard_badge, _reviewers_text
+from forgehand.tui import MRDashboardScreen, MyMergeRequestsScreen
 
 
 class _Notes:

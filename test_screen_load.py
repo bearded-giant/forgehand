@@ -1,7 +1,7 @@
 import asyncio
 import threading
 
-from gitlab_monitor import tui
+from forgehand import tui
 from test_tabs import _Api, _App
 
 

@@ -4,9 +4,9 @@ from pathlib import Path
 
 from textual.app import App
 
-from gitlab_monitor import tui
-from gitlab_monitor.config import OpenTabs
-from gitlab_monitor.formatting import greptile_review
+from forgehand import tui
+from forgehand.config import OpenTabs
+from forgehand.formatting import greptile_review
 
 SUMMARY_BODY = """<!-- greptile_summary -->
 

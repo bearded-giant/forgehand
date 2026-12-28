@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Seed the gitlab.com demo project with branches and MRs so glmon screenshots
+# Seed the gitlab.com demo project with branches and MRs so forgehand screenshots
 # have realistic variety. Run AFTER the initial commit on main has been pushed.
 #
 # Requires: glab CLI authenticated against gitlab.com.

@@ -3,10 +3,10 @@
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>com.bryan.glmon-jirad</string>
+    <string>com.bryan.forgehand-jirad</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/Users/bryan/.local/bin/glmon-jirad</string>
+        <string>/Users/bryan/.local/bin/forgehand-jirad</string>
         <string>--once</string>
     </array>
     <key>StartInterval</key>
@@ -16,9 +16,9 @@
     <key>ProcessType</key>
     <string>Background</string>
     <key>StandardOutPath</key>
-    <string>/Users/bryan/.cache/glmon/jirad.out</string>
+    <string>/Users/bryan/.cache/forgehand/jirad.out</string>
     <key>StandardErrorPath</key>
-    <string>/Users/bryan/.cache/glmon/jirad.err</string>
+    <string>/Users/bryan/.cache/forgehand/jirad.err</string>
     <key>EnvironmentVariables</key>
     <dict>
         <key>PATH</key>

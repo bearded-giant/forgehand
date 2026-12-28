@@ -1,4 +1,4 @@
-# pyinstaller spec for gitlab-monitor (onedir mode)
+# pyinstaller spec for forgehand (onedir mode)
 #
 # one-file mode extraction to /var/folders/.../_MEI* stalls on macOS 15+ /
 # macOS 26 when the binary is adhoc-signed. onedir ships the bootloader +
@@ -16,10 +16,10 @@ hiddenimports = collect_submodules('textual') + collect_submodules('rich') + [
     'gitlab',
     'gitlab.v4',
     'gitlab.v4.objects',
-    'gitlab_monitor',
-    'gitlab_monitor.config',
-    'gitlab_monitor.tui',
-    'gitlab_monitor.reviewd',
+    'forgehand',
+    'forgehand.config',
+    'forgehand.tui',
+    'forgehand.reviewd',
 ]
 
 datas = collect_data_files('textual') + collect_data_files('rich')
@@ -45,7 +45,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='glmon',
+    name='forgehand',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -65,5 +65,5 @@ coll = COLLECT(
     strip=False,
     upx=False,
     upx_exclude=[],
-    name='glmon',
+    name='forgehand',
 )

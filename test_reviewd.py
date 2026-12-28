@@ -4,9 +4,9 @@ import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from gitlab_monitor import reviewd
-from gitlab_monitor.config import ReviewFiles
-from gitlab_monitor.reviewd import Lock, build_prompt, build_queue, claude_argv, parse_claude_output
+from forgehand import reviewd
+from forgehand.config import ReviewFiles
+from forgehand.reviewd import Lock, build_prompt, build_queue, claude_argv, parse_claude_output
 
 
 def _mr(iid, sha, draft=False, minutes_ago=60):
@@ -132,7 +132,7 @@ if __name__ == '__main__':
 
 
 def test_parse_mr_ref_handles_both_hosts():
-    from gitlab_monitor.reviewd import parse_mr_ref
+    from forgehand.reviewd import parse_mr_ref
     assert parse_mr_ref('https://gitlab.example.com/g/sub/p/-/merge_requests/12/diffs#note_1') == ('g/sub/p', 12)
     assert parse_mr_ref('https://github.com/o/r/pull/7/files') == ('gh:o/r', 7)
     assert parse_mr_ref('g/p!3') == ('g/p', 3)

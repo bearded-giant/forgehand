@@ -36,7 +36,7 @@ build-docs:
     - echo "Generating docs..."
     - sleep 8
     - mkdir -p public
-    - echo "<h1>glmon demo</h1>" > public/index.html
+    - echo "<h1>forgehand demo</h1>" > public/index.html
   artifacts:
     paths:
       - public/

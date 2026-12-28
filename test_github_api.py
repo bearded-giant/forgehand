@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from gitlab_monitor.api import GitLabAPI
-from gitlab_monitor.github_api import (
+from forgehand.api import GitLabAPI
+from forgehand.github_api import (
     GitHubAPI, Unsupported, _status, github_key, is_github_key, repo_of, GH_DASHBOARD_QUERIES,
 )
 

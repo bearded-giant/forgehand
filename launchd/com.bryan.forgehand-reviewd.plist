@@ -3,10 +3,10 @@
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>com.bryan.glmon-reviewd</string>
+    <string>com.bryan.forgehand-reviewd</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/Users/bryan/.local/bin/glmon-reviewd</string>
+        <string>/Users/bryan/.local/bin/forgehand-reviewd</string>
         <string>--once</string>
     </array>
     <key>StartInterval</key>
@@ -16,9 +16,9 @@
     <key>ProcessType</key>
     <string>Background</string>
     <key>StandardOutPath</key>
-    <string>/Users/bryan/.cache/glmon/reviewd.out</string>
+    <string>/Users/bryan/.cache/forgehand/reviewd.out</string>
     <key>StandardErrorPath</key>
-    <string>/Users/bryan/.cache/glmon/reviewd.err</string>
+    <string>/Users/bryan/.cache/forgehand/reviewd.err</string>
     <key>EnvironmentVariables</key>
     <dict>
         <key>PATH</key>

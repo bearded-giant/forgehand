@@ -23,9 +23,10 @@ from .github_api import github_key
 from .config import Config
 from .reviewd import Lock, _key, _log, _parse_ts, claude_argv, parse_claude_output, resolve_mr
 
-STATE_DIR = Path.home() / '.cache' / 'glmon'
+STATE_DIR = Path.home() / '.cache' / 'forgehand'
 STATE_FILE = STATE_DIR / 'jirad-state.json'
-LAUNCHD_LABEL = 'com.bryan.glmon-jirad'
+LAUNCHD_LABEL = 'com.bryan.forgehand-jirad'
+LEGACY_LABEL = 'com.bryan.glmon-jirad'
 PLIST_PATH = Path.home() / 'Library' / 'LaunchAgents' / f'{LAUNCHD_LABEL}.plist'
 SUMMARY_MODEL = 'haiku'
 SUMMARY_PROMPT = (
@@ -301,9 +302,9 @@ def lookup_lines(cfg, project_path, branch, mr, key, issue):
         if mr['state'] != 'opened':
             return [f"no ticket: {ref} is {mr['state']} and jirad never creates one for a closed MR"]
         if not cfg['enabled']:
-            return [f"no ticket yet for {ref}: jirad is disabled (glmon-jirad --enable)"]
+            return [f"no ticket yet for {ref}: jirad is disabled (forgehand-jirad --enable)"]
         if cfg.get('since') and mr.get('created_at') and _parse_ts(mr['created_at']) < _parse_ts(cfg['since']):
-            return [f"no ticket for {ref}: it predates jira.since; glmon-jirad --mr {ref} creates one"]
+            return [f"no ticket for {ref}: it predates jira.since; forgehand-jirad --mr {ref} creates one"]
         return [f"no ticket yet for {ref}: the next jirad tick creates it"]
     if not issue or 'error' in issue:
         return [f"{key}: jira lookup failed: {(issue or {}).get('error')}"]
@@ -385,8 +386,8 @@ def launchd_plist(exe_argv, home):
         'StartInterval': 300,
         'RunAtLoad': True,
         'ProcessType': 'Background',
-        'StandardOutPath': f"{home}/.cache/glmon/jirad.out",
-        'StandardErrorPath': f"{home}/.cache/glmon/jirad.err",
+        'StandardOutPath': f"{home}/.cache/forgehand/jirad.out",
+        'StandardErrorPath': f"{home}/.cache/forgehand/jirad.err",
         'EnvironmentVariables': {
             'PATH': f"{home}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
             'HOME': str(home),
@@ -402,9 +403,17 @@ def scheduled(run=subprocess.run):
     return _launchctl(run, 'print', f"gui/{os.getuid()}/{LAUNCHD_LABEL}").returncode == 0
 
 
+def _drop_legacy_job(plist_path, run):
+    old = Path(plist_path).with_name(f'{LEGACY_LABEL}.plist')
+    if old.exists():
+        _launchctl(run, 'bootout', f"gui/{os.getuid()}/{LEGACY_LABEL}")
+        old.unlink()
+
+
 def schedule(plist_path=PLIST_PATH, run=subprocess.run, exe_argv=None):
-    exe = shutil.which('glmon-jirad')
-    data = launchd_plist(exe_argv or ([exe] if exe else [sys.executable, '-m', 'gitlab_monitor.jirad']), Path.home())
+    _drop_legacy_job(plist_path, run)
+    exe = shutil.which('forgehand-jirad')
+    data = launchd_plist(exe_argv or ([exe] if exe else [sys.executable, '-m', 'forgehand.jirad']), Path.home())
     try:
         current = plistlib.loads(Path(plist_path).read_bytes())
     except (OSError, plistlib.InvalidFileException, ValueError):
@@ -424,6 +433,7 @@ def schedule(plist_path=PLIST_PATH, run=subprocess.run, exe_argv=None):
 
 
 def unschedule(plist_path=PLIST_PATH, run=subprocess.run):
+    _drop_legacy_job(plist_path, run)
     if scheduled(run):
         _launchctl(run, 'bootout', f"gui/{os.getuid()}/{LAUNCHD_LABEL}")
     Path(plist_path).unlink(missing_ok=True)
@@ -443,7 +453,7 @@ def _now_iso():
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog='glmon-jirad', description='keep one Jira ticket per merge request you author (one tick per run)')
+    ap = argparse.ArgumentParser(prog='forgehand-jirad', description='keep one Jira ticket per merge request you author (one tick per run)')
     ap.add_argument('--once', action='store_true', help='run one tick (default)')
     ap.add_argument('--dry-run', action='store_true', help='print what would change, write nothing; works while disabled')
     ap.add_argument('--mr', metavar='URL|project!iid', help='sync one MR now, even if it predates jira.since')
@@ -464,7 +474,7 @@ def main(argv=None):
         config.set_jira(**fields)
         _log(f"jira sync {'enabled' if args.enable else 'disabled'} ({config.config_file})")
         if sys.platform != 'darwin':
-            _log("no launchd here: schedule `glmon-jirad --once` every few minutes yourself")
+            _log("no launchd here: schedule `forgehand-jirad --once` every few minutes yourself")
             return 0
         try:
             if args.enable:

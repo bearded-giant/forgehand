@@ -1,9 +1,11 @@
 .PHONY: help install install-dev uninstall dev test clean version
 
-PKG := gitlab-monitor
+PKG := forgehand
+# pipx will not relink glmon while the pre-rename package still owns it
+OLD_PKG := gitlab-monitor
 
 help:
-	@echo "gitlab-monitor (glmon) - make targets"
+	@echo "forgehand (fh) - make targets"
 	@echo ""
 	@echo "  make install      pipx install . --force                       (release version from pyproject.toml)"
 	@echo "  make install-dev  pipx install with .dev0+<sha>[.dirty] suffix (baked dev build)"
@@ -25,6 +27,7 @@ version:
 	@echo "$(DEV_VERSION)"
 
 install:
+	-pipx uninstall $(OLD_PKG)
 	-pipx uninstall $(PKG)
 	pipx install . --force
 
@@ -33,6 +36,7 @@ install-dev:
 	@cp pyproject.toml pyproject.toml.bak
 	@sed -E -i.tmp 's/^version = .*/version = "$(DEV_VERSION)"/' pyproject.toml
 	@rm -f pyproject.toml.tmp
+	-pipx uninstall $(OLD_PKG)
 	-pipx uninstall $(PKG)
 	@pipx install . --force; \
 	  rc=$$?; \
@@ -40,6 +44,7 @@ install-dev:
 	  exit $$rc
 
 dev:
+	-pipx uninstall $(OLD_PKG)
 	pipx install -e . --force
 
 uninstall:

@@ -1,4 +1,4 @@
-# Source this file when generating glmon screenshots.
+# Source this file when generating forgehand screenshots.
 # Replace <USER> with your gitlab.com username.
 
 export GITLAB_URL=https://gitlab.com

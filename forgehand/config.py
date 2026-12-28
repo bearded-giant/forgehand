@@ -12,8 +12,20 @@ from pathlib import Path
 from typing import Optional, Dict, Any, List
 
 
+def adopt_legacy_dir(old: Path, new: Path) -> None:
+    if new.exists() or not old.is_dir():
+        return
+    try:
+        old.rename(new)
+        old.symlink_to(new.name)
+    except OSError:
+        # starting without the old jirad state could open duplicate tickets, so only a lost race may pass
+        if not new.exists():
+            raise
+
+
 class RecentProjects:
-    """Persist most-recent project paths to ~/.config/gitlab-monitor/recent_projects.json"""
+    """Persist most-recent project paths to ~/.config/forgehand/recent_projects.json"""
 
     def __init__(self, config_dir: Path, limit: int = 20):
         self.path = config_dir / "recent_projects.json"
@@ -55,7 +67,7 @@ class RecentProjects:
 
 
 class Favorites:
-    """Persist starred project paths to ~/.config/gitlab-monitor/favorites.json"""
+    """Persist starred project paths to ~/.config/forgehand/favorites.json"""
 
     def __init__(self, config_dir: Path):
         self.path = config_dir / "favorites.json"
@@ -102,7 +114,7 @@ class Favorites:
 
 
 class MRNotes:
-    """Persist local per-MR notes to ~/.config/gitlab-monitor/mr_notes.json.
+    """Persist local per-MR notes to ~/.config/forgehand/mr_notes.json.
 
     Keyed by 'project_path:iid'. Notes are local-only reminders, never synced
     to GitLab.
@@ -402,7 +414,10 @@ class Config:
     """Handle configuration from environment variables and config files"""
 
     def __init__(self):
-        self.config_dir = Path.home() / ".config" / "gitlab-monitor"
+        self.config_dir = Path.home() / ".config" / "forgehand"
+        adopt_legacy_dir(self.config_dir.with_name("gitlab-monitor"), self.config_dir)
+        cache_dir = Path.home() / ".cache" / "forgehand"
+        adopt_legacy_dir(cache_dir.with_name("glmon"), cache_dir)
         self.config_file = self.config_dir / "config.json"
         self.last_view_file = self.config_dir / "last_view.json"
         self._config = self._load_config()
@@ -502,10 +517,10 @@ class Config:
                 config['refresh_interval'] = int(os.environ['GITLAB_REFRESH_INTERVAL'])
             except ValueError:
                 pass
-        if os.environ.get('GLMON_REVIEWS_DIR'):
-            config['reviews']['dir'] = os.environ['GLMON_REVIEWS_DIR']
-        if os.environ.get('GLMON_REVIEWS_ENABLED'):
-            config['reviews']['enabled'] = os.environ['GLMON_REVIEWS_ENABLED'].lower() not in ('0', 'false', 'no', 'off')
+        if os.environ.get('FORGEHAND_REVIEWS_DIR'):
+            config['reviews']['dir'] = os.environ['FORGEHAND_REVIEWS_DIR']
+        if os.environ.get('FORGEHAND_REVIEWS_ENABLED'):
+            config['reviews']['enabled'] = os.environ['FORGEHAND_REVIEWS_ENABLED'].lower() not in ('0', 'false', 'no', 'off')
         if os.environ.get('JIRA_BASE'):
             config['jira']['base'] = os.environ['JIRA_BASE']
         if os.environ.get('JIRA_EMAIL'):
@@ -537,8 +552,8 @@ class Config:
     @property
     def github_token(self) -> Optional[str]:
         token = self._config.get('github_token')
-        if token is None and os.environ.get('GLMON_GH_AUTH', '1') not in ('0', 'false', 'off'):
-            # GLMON_GH_AUTH=0 keeps a daemon from shelling out to gh
+        if token is None and os.environ.get('FORGEHAND_GH_AUTH', '1') not in ('0', 'false', 'off'):
+            # FORGEHAND_GH_AUTH=0 keeps a daemon from shelling out to gh
             try:
                 out = subprocess.run(['gh', 'auth', 'token'], capture_output=True, text=True, timeout=5)
                 token = out.stdout.strip() if out.returncode == 0 else ''

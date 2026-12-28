@@ -27,17 +27,17 @@ jobs:
       - name: Build binary
         env:
           PYINSTALLER_TARGET_ARCH: arm64
-        run: pyinstaller glmon.spec
+        run: pyinstaller forgehand.spec
 
       - name: Verify binary arch
         run: |
-          file dist/glmon/glmon
-          file dist/glmon/glmon | grep -q 'arm64'
+          file dist/forgehand/forgehand
+          file dist/forgehand/forgehand | grep -q 'arm64'
 
       - name: Smoke test binary
         run: |
           set +e
-          ( cd dist/glmon && ./glmon ) > smoke.out 2>&1 &
+          ( cd dist/forgehand && ./forgehand ) > smoke.out 2>&1 &
           pid=$!
           ( sleep 10; kill $pid 2>/dev/null ) &
           guard=$!
@@ -53,13 +53,13 @@ jobs:
           grep -q 'GITLAB_URL' smoke.out
 
       - name: Package binary
-        run: tar -czf dist/glmon-aarch64-apple-darwin.tar.gz -C dist/glmon .
+        run: tar -czf dist/forgehand-aarch64-apple-darwin.tar.gz -C dist/forgehand .
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: glmon-aarch64-apple-darwin
-          path: dist/glmon-aarch64-apple-darwin.tar.gz
+          name: forgehand-aarch64-apple-darwin
+          path: dist/forgehand-aarch64-apple-darwin.tar.gz
 
   release:
     needs: build
@@ -73,7 +73,7 @@ jobs:
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/glmon-*
+          files: artifacts/forgehand-*
           generate_release_notes: true
 
       # a GITHUB_TOKEN release can't fire release:published; workflow_dispatch is the exception
