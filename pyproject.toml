@@ -38,10 +38,6 @@ forgehand = "forgehand.tui:main"
 fh = "forgehand.tui:main"
 forgehand-reviewd = "forgehand.reviewd:main"
 forgehand-jirad = "forgehand.jirad:main"
-gitlab-monitor = "forgehand.tui:main"
-glmon = "forgehand.tui:main"
-glmon-reviewd = "forgehand.reviewd:main"
-glmon-jirad = "forgehand.jirad:main"
 
 [tool.setuptools.packages.find]
 include = ["forgehand*"]

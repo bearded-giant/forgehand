@@ -57,7 +57,7 @@ jobs:
           def install
             libexec.install Dir["*"]
             bin.install_symlink libexec/"forgehand"
-            %w[fh glmon gitlab-monitor].each { |name| bin.install_symlink libexec/"forgehand" => name }
+            bin.install_symlink libexec/"forgehand" => "fh"
           end
 
           test do

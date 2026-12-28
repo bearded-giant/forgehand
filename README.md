@@ -133,7 +133,7 @@ Note: Never put a token in `config.json`. Use the `GITLAB_TOKEN` / `GITHUB_TOKEN
 
 After installation, the tool is available as `forgehand` or `fh` (short alias).
 
-`gitlab-monitor`, `glmon`, `glmon-reviewd`, `glmon-jirad` and `GLMON_*` variables are aliases from the project's former name. The first run moves `~/.config/gitlab-monitor` and `~/.cache/glmon` to `~/.config/forgehand` and `~/.cache/forgehand`, leaving links at the old paths.
+Coming from `glmon` (gitlab-monitor), the project's former name: `GLMON_*` variables still apply, and a Jira sync job set up under that name needs one `forgehand-jirad --enable` to replace it. The first run moves `~/.config/gitlab-monitor` and `~/.cache/glmon` to `~/.config/forgehand` and `~/.cache/forgehand`, leaving links at the old paths.
 
 
 ```bash

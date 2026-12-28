@@ -1,7 +1,7 @@
 .PHONY: help install install-dev uninstall dev test clean version
 
 PKG := forgehand
-# pipx will not relink glmon while the pre-rename package still owns it
+# left installed, the pre-rename package keeps an outdated glmon on PATH
 OLD_PKG := gitlab-monitor
 
 help:
