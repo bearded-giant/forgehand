@@ -12,6 +12,7 @@ A K9s-style Terminal User Interface for GitLab and GitHub. Real-time pipeline mo
 
 ```bash
 brew tap bearded-giant/tap
+brew trust bearded-giant/tap   # Homebrew only loads third-party taps you trust
 brew install forgehand
 ```
 

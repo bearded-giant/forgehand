@@ -4,7 +4,7 @@
 # macOS 26 when the binary is adhoc-signed. onedir ships the bootloader +
 # dependencies side-by-side in a directory, avoiding extraction entirely.
 import os
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
 
 block_cipher = None
 
@@ -22,7 +22,7 @@ hiddenimports = collect_submodules('textual') + collect_submodules('rich') + [
     'forgehand.reviewd',
 ]
 
-datas = collect_data_files('textual') + collect_data_files('rich')
+datas = collect_data_files('textual') + collect_data_files('rich') + copy_metadata('forgehand')
 
 a = Analysis(
     ['entry.py'],

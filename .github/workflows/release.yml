@@ -51,6 +51,7 @@ jobs:
             exit 1
           fi
           grep -q 'GITLAB_URL' smoke.out
+          dist/forgehand/forgehand --version | grep -qF "${GITHUB_REF_NAME#v}"
 
       - name: Package binary
         run: tar -czf dist/forgehand-aarch64-apple-darwin.tar.gz -C dist/forgehand .
