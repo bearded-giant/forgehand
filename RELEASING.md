@@ -17,7 +17,7 @@ git push origin main          # push code first (note: origin = github, not gitl
 
 ```
 v1.5.4 tag pushed
-  → release.yml (pyinstaller on macos-14) builds forgehand-aarch64-apple-darwin
+  → release.yml (pyinstaller on macos-latest) builds forgehand-aarch64-apple-darwin
   → publishes GitHub release w/ asset
   → release.yml dispatches update-homebrew.yml (a GITHUB_TOKEN release never fires release:published)
   → downloads asset, computes SHA256, regenerates Formula/forgehand.rb
