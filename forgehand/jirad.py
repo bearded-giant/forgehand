@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from .router import MultiAPI
-from .github_api import github_key
+from .github_api import github_key, mr_num, mr_term
 from .config import Config
 from .reviewd import Lock, _key, _log, _parse_ts, claude_argv, parse_claude_output, resolve_mr
 
@@ -295,12 +295,13 @@ def git_project(hosts, cwd=None):
 def lookup_lines(cfg, project_path, branch, mr, key, issue):
     if excluded(project_path, cfg['exclude_namespaces']):
         return [f"{project_path} is in jira.exclude_namespaces: no ticket by design"]
-    ref = f"{project_path}!{mr['iid']}" if mr else project_path
+    ref = f"{project_path}{mr_num(project_path, mr['iid'])}" if mr else project_path
+    term = mr_term(project_path)
     if not key:
         if not mr:
-            return [f"no MR for branch {branch} in {project_path}: the ticket is created when the MR opens"]
+            return [f"no {term} for branch {branch} in {project_path}: the ticket is created when the {term} opens"]
         if mr['state'] != 'opened':
-            return [f"no ticket: {ref} is {mr['state']} and jirad never creates one for a closed MR"]
+            return [f"no ticket: {ref} is {mr['state']} and jirad never creates one for a closed {term}"]
         if not cfg['enabled']:
             return [f"no ticket yet for {ref}: jirad is disabled (forgehand-jirad --enable)"]
         if cfg.get('since') and mr.get('created_at') and _parse_ts(mr['created_at']) < _parse_ts(cfg['since']):
@@ -310,7 +311,7 @@ def lookup_lines(cfg, project_path, branch, mr, key, issue):
         return [f"{key}: jira lookup failed: {(issue or {}).get('error')}"]
     lines = [f"{key}  {issue['status']}  {issue.get('summary', '')[:70]}  {cfg['base'].rstrip('/')}/browse/{key}"]
     if not mr:
-        return lines + [f"no MR for branch {branch} yet"]
+        return lines + [f"no {term} for branch {branch} yet"]
     desired = desired_status(mr)
     if cfg['label'] not in issue['labels']:
         verdict = 'not created by jirad, so it is left alone'

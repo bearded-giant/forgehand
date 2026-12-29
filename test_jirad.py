@@ -297,6 +297,8 @@ def test_lookup_lines_without_ticket():
     ll = jirad.lookup_lines
     assert ll(LCFG, 'ai-tooling/x', 'b', None, None, None) == ['ai-tooling/x is in jira.exclude_namespaces: no ticket by design']
     assert 'created when the MR opens' in ll(LCFG, 'engineering/app', 'b', None, None, None)[0]
+    assert ll(LCFG, 'gh:o/r', 'b', None, None, None) == ['no PR for branch b in gh:o/r: the ticket is created when the PR opens']
+    assert ll(LCFG, 'gh:o/r', 'b', _mr(state='closed'), None, None) == ['no ticket: gh:o/r#1 is closed and jirad never creates one for a closed PR']
     assert 'merged' in ll(LCFG, 'engineering/app', 'b', _mr(state='merged'), None, None)[0]
     assert 'disabled' in ll({**LCFG, 'enabled': False}, 'engineering/app', 'b', _mr(), None, None)[0]
     old = {**_mr(), 'created_at': '2025-12-31T00:00:00.000Z'}

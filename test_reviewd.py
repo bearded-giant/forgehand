@@ -137,3 +137,12 @@ def test_parse_mr_ref_handles_both_hosts():
     assert parse_mr_ref('https://github.com/o/r/pull/7/files') == ('gh:o/r', 7)
     assert parse_mr_ref('g/p!3') == ('g/p', 3)
     assert parse_mr_ref('gh:o/r#4') == ('gh:o/r', 4)
+
+
+def test_notification_title_uses_the_word_of_the_host(monkeypatch):
+    ran = []
+    monkeypatch.setattr(reviewd.shutil, 'which', lambda name: '/bin/tn')
+    monkeypatch.setattr(reviewd.subprocess, 'run', lambda argv, **kw: ran.append(argv[argv.index('-title') + 1]))
+    for path in ('g/app', 'gh:o/app'):
+        reviewd.notify('approved+moved', {'project_path': path, 'iid': 7, 'title': 't', 'web_url': 'https://h/7'})
+    assert ran == ['APPROVED MR CHANGED: app!7', 'APPROVED PR CHANGED: app#7']

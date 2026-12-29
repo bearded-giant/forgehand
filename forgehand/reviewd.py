@@ -12,15 +12,15 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .router import MultiAPI
-from .github_api import github_key
+from .github_api import github_key, mr_num, mr_term
 from .config import Config
 
-NO_WRITE_PROMPT = "Never post, comment, approve, or otherwise write to GitLab. Output the review only."
+NO_WRITE_PROMPT = "Never post, comment, approve, or otherwise write to GitLab or GitHub. Output the review only."
 CLAUDE_TIMEOUT = 1800
 REASON_TITLES = {
     'new': ('New review', 'Submarine'),
     'sha moved': ('UPDATED, re-reviewed', 'Ping'),
-    'approved+moved': ('APPROVED MR CHANGED', 'Basso'),
+    'approved+moved': ('APPROVED {} CHANGED', 'Basso'),
 }
 
 
@@ -95,7 +95,8 @@ def run_review(mr, prev_sha, model, cwd):
 
 def notify(reason, mr):
     title, sound = REASON_TITLES.get(reason, REASON_TITLES['new'])
-    title = f"{title}: {mr['project_path'].rsplit('/', 1)[-1]}!{mr['iid']}"
+    path = mr['project_path']
+    title = f"{title.format(mr_term(path))}: {path.rsplit('/', 1)[-1]}{mr_num(path, mr['iid'])}"
     message = mr['title'][:120]
     tn = shutil.which('terminal-notifier')
     try:
@@ -241,7 +242,7 @@ def resolve_mr(api, ref):
     project_path, iid = parse_mr_ref(ref)
     detail = api.get_merge_request(project_path, iid)
     if not detail:
-        raise SystemExit(f"MR not found: {ref}")
+        raise SystemExit(f"{mr_term(project_path)} not found: {ref}")
     detail.setdefault('project_path', project_path)
     return detail
 
