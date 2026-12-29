@@ -85,7 +85,7 @@ from .formatting import (
 )
 from .api import GitLabAPI, ACTIVITY_TTL
 from .router import MultiAPI, host_problem
-from .github_api import is_github_key
+from .github_api import mr_label, mr_num, mr_term
 from .watch import hold_reasons, is_stale, live_watches, mr_ref, start as start_watch
 
 
@@ -327,13 +327,13 @@ class ScreenBase(Screen):
     def _toggle_auto_merge(self, m, on_done) -> None:
         if not m:
             return
-        if m.get('state') != 'opened':
-            self.notify(f"Cannot set auto-merge — MR is {m.get('state')}", severity="warning", timeout=3)
-            return
         proj = m.get('project_path') or getattr(self, 'project_path', '') or ''
+        if m.get('state') != 'opened':
+            self.notify(f"Cannot set auto-merge — {mr_term(proj)} is {m.get('state')}", severity="warning", timeout=3)
+            return
         iid = m.get('iid')
         if not proj or iid is None:
-            self.notify("MR has no project path — cannot set auto-merge", severity="warning", timeout=2)
+            self.notify("PR has no project path — cannot set auto-merge", severity="warning", timeout=2)
             return
         enable = not bool(m.get('merge_when_pipeline_succeeds'))
 
@@ -341,7 +341,7 @@ class ScreenBase(Screen):
             try:
                 await asyncio.to_thread(self.api.set_merge_when_pipeline_succeeds, proj, iid, enable)
                 m['merge_when_pipeline_succeeds'] = enable
-                self.notify(f"Auto-merge {'on' if enable else 'off'} for !{iid}", timeout=2)
+                self.notify(f"Auto-merge {'on' if enable else 'off'} for {mr_num(proj, iid)}", timeout=2)
                 on_done()
             except Exception as e:
                 self.notify(f"Auto-merge toggle failed: {e}", severity="error", timeout=4)
@@ -354,14 +354,14 @@ class ScreenBase(Screen):
         proj = m.get('project_path') or getattr(self, 'project_path', '') or ''
         iid = m.get('iid')
         if not proj or iid is None:
-            self.notify("MR has no project path — cannot assign", severity="warning", timeout=2)
+            self.notify("PR has no project path — cannot assign", severity="warning", timeout=2)
             return
 
         async def _apply(user):
             try:
                 await asyncio.to_thread(self.api.set_mr_assignee, proj, iid, user['id'])
                 m['assignees'] = [user['username']]
-                self.notify(f"Assigned MR !{iid} to {user['username']}", timeout=2)
+                self.notify(f"Assigned {mr_label(proj, iid)} to {user['username']}", timeout=2)
                 on_done()
             except Exception as e:
                 self.notify(f"Assign failed: {e}", severity="error", timeout=4)
@@ -375,22 +375,22 @@ class ScreenBase(Screen):
     def _merge_mr(self, m, on_done) -> None:
         if not m:
             return
-        if m.get('state') != 'opened':
-            self.notify(f"Cannot merge — MR is {m.get('state')}", severity="warning", timeout=3)
-            return
-        if not _is_mr_approved(m):
-            self.notify(f"Cannot merge — MR !{m.get('iid')} not approved", severity="warning", timeout=3)
-            return
         proj = m.get('project_path') or getattr(self, 'project_path', '') or ''
         iid = m.get('iid')
+        if m.get('state') != 'opened':
+            self.notify(f"Cannot merge — {mr_term(proj)} is {m.get('state')}", severity="warning", timeout=3)
+            return
+        if not _is_mr_approved(m):
+            self.notify(f"Cannot merge — {mr_label(proj, iid)} not approved", severity="warning", timeout=3)
+            return
         if not proj or iid is None:
-            self.notify("MR has no project path — cannot merge", severity="warning", timeout=2)
+            self.notify("PR has no project path — cannot merge", severity="warning", timeout=2)
             return
 
         async def _apply():
             try:
                 await asyncio.to_thread(self.api.merge_mr, proj, iid, True, True)
-                self.notify(f"Merged !{iid} (squash + delete source)", timeout=3)
+                self.notify(f"Merged {mr_num(proj, iid)} (squash + delete source)", timeout=3)
                 on_done()
             except Exception as e:
                 self.notify(f"Merge failed: {e}", severity="error", timeout=5)
@@ -400,7 +400,7 @@ class ScreenBase(Screen):
                 asyncio.ensure_future(_apply())
         self.app.push_screen(
             ConfirmModal(
-                f"Merge !{iid} now? (squash commits + delete source branch)",
+                f"Merge {mr_num(proj, iid)} now? (squash commits + delete source branch)",
                 detail=(m.get('title') or '')[:60],
             ),
             _after,
@@ -547,7 +547,7 @@ class LoadingScreen(Screen):
 
     def compose(self) -> ComposeResult:
         yield Static("", id="splash")
-        yield KeyBar("  connecting to gitlab...", id="keybar")
+        yield KeyBar("  connecting...", id="keybar")
 
     def on_mount(self) -> None:
         splash = self.query_one("#splash", Static)
@@ -636,7 +636,7 @@ class ProjectSelectScreen(ScreenBase):
         return [
             [("tab", "modules"),  ("/", "filter"),     ("enter", "select")],
             [("r", "refresh"),    ("s", "star"),       ("a", toggle_label)],
-            [("p", "my pipelines"),("g", "goto MR"),   ("c", "clear")],
+            [("p", "my pipelines"),("g", "goto PR"),   ("c", "clear")],
             [("esc", "quit")],
         ]
 
@@ -880,7 +880,7 @@ class PipelineListScreen(TabArea, ScreenBase):
             [("/", "filter"),    ("enter", "jobs"),  ("r", "refresh")],
             [("b", "browser"),   ("y", "copy url"),  ("c", "clear")],
             [("t", "age"),       ("s", status_label),("f", failed_label)],
-            [("M", "MRs"),       ("P", "my pipes"),  ("x", "cancel")],
+            [("M", f"{mr_term(self.api.project_name)}s"), ("P", "my pipes"),  ("x", "cancel")],
             [("a", active_label),("q", "back"),   ("←→ ]/[", "tabs"), ("1-5", "tab N")],
         ]
 
@@ -2049,7 +2049,7 @@ class MyMergeRequestsScreen(TabArea, ScreenBase):
             _host_label(self.api, getattr(self, 'project_path', None)),
             ("Scope", "created_by_me"),
             ("State", _mr_state_label(self.state)),
-            ("MRs", count),
+            ("PRs", count),
         ]
         if self._is_windowed_state():
             pairs.append(("Window", f"{self.window_days}d"))
@@ -2064,7 +2064,7 @@ class MyMergeRequestsScreen(TabArea, ScreenBase):
             [("p", "pipelines"),  state_key,         all_key],
             [("e", "export md"),  ("n", "note"),     ("A", "auto-merge")],
             [("M", "merge"),      ("u", "assign"),   window_slot],
-            [("g", "goto MR"),    ("t", "show active"),  ("esc", "quit")],
+            [("g", "goto PR"),    ("t", "show active"),  ("esc", "quit")],
             [("←→ ]/[", "tabs"), ("1-5", "tab N")],
         ]
 
@@ -2073,14 +2073,14 @@ class MyMergeRequestsScreen(TabArea, ScreenBase):
         yield Static(self._breadcrumb(), id="breadcrumb", classes="breadcrumb")
         yield self._tab_strip()
         yield Container(
-            Input(placeholder="/  filter MRs...", id="mr-filter"),
+            Input(placeholder="/  filter PRs...", id="mr-filter"),
             id="filter-bar",
         )
         yield DataTable(id="mr-table")
         yield StatusBar(self._status_text(), id="statusbar")
 
     def _breadcrumb(self):
-        return _breadcrumb_text(["Merge Requests"])
+        return _breadcrumb_text(["Pull Requests"])
 
     def _status_text(self):
         if self._fetch_error:
@@ -2092,7 +2092,7 @@ class MyMergeRequestsScreen(TabArea, ScreenBase):
             text_filter = self.query_one("#mr-filter", Input).value.strip()
         except Exception:
             pass
-        count = f"{shown}/{total} MRs" if shown != total else f"{total} MRs"
+        count = f"{shown}/{total} PRs" if shown != total else f"{total} PRs"
         parts = [count, ("state", _mr_state_label(self.state))]
         if text_filter:
             parts.append(("filter", text_filter))
@@ -2113,14 +2113,14 @@ class MyMergeRequestsScreen(TabArea, ScreenBase):
 
     async def on_mount(self) -> None:
         table = self.query_one("#mr-table", DataTable)
-        col_keys = table.add_columns("●", "IID", "Title", "Branch", "MR", "Auto", "Pipeline", "Threads", "Age")
+        col_keys = table.add_columns("●", "IID", "Title", "Branch", "PR", "Auto", "Pipeline", "Threads", "Age")
         try:
             self._unresolved_col_key = col_keys[7]
         except Exception:
             self._unresolved_col_key = None
         table.cursor_type = "row"
         # set loading text + schedule the actual load AFTER first render so user sees the loading state
-        self._user_loading_label = "loading MRs..."
+        self._user_loading_label = "loading PRs..."
         try:
             sb = self.query_one("#statusbar", StatusBar)
             sb.set_text(_loading_indicator(self._user_loading_label))
@@ -2328,7 +2328,7 @@ class MyMergeRequestsScreen(TabArea, ScreenBase):
             table.add_row(blank, header, blank, blank, blank, blank, blank, blank, blank)
             self._row_to_mr.append(None)
             for m in groups[proj_path]:
-                iid = Text(f"!{m['iid']}", style="bold #89b4fa")
+                iid = Text(mr_num(m['project_path'], m['iid']), style="bold #89b4fa")
                 title = m['title'] or ''
                 if m['draft']:
                     title = f"[draft] {title}"
@@ -2403,7 +2403,7 @@ class MyMergeRequestsScreen(TabArea, ScreenBase):
             return
         proj = m.get('project_path') or ''
         if not proj:
-            self.notify("MR has no project path", severity="warning", timeout=2)
+            self.notify("PR has no project path", severity="warning", timeout=2)
             return
         ds_api = _fresh_api(self.api)
         try:
@@ -2423,7 +2423,7 @@ class MyMergeRequestsScreen(TabArea, ScreenBase):
         self.window_days = MERGED_WINDOW_CYCLE[(idx + 1) % len(MERGED_WINDOW_CYCLE)]
         self._related_cache.clear()
         self._unresolved_cache.clear()
-        await self._show_loading(f"loading {self.window_days}d MRs...")
+        await self._show_loading(f"loading {self.window_days}d PRs...")
         try:
             await self.load_mrs()
         finally:
@@ -2434,7 +2434,7 @@ class MyMergeRequestsScreen(TabArea, ScreenBase):
             return
         self._unresolved_cache.clear()
         self._related_cache.clear()
-        await self._show_loading("loading MRs...")
+        await self._show_loading("loading PRs...")
         try:
             await self.load_mrs()
         finally:
@@ -2456,7 +2456,7 @@ class MyMergeRequestsScreen(TabArea, ScreenBase):
         self.state = state
         self._unresolved_cache.clear()
         self._related_cache.clear()
-        await self._show_loading(f"loading {_mr_state_label(state)} MRs...")
+        await self._show_loading(f"loading {_mr_state_label(state)} PRs...")
         try:
             await self.load_mrs()
         finally:
@@ -2492,7 +2492,7 @@ class MyMergeRequestsScreen(TabArea, ScreenBase):
         table = self.query_one("#mr-table", DataTable)
         m = self._mr_at_row(table.cursor_row)
         if m is not None and copy_to_clipboard(m['web_url']):
-            self.notify(f"Copied MR !{m['iid']} URL", timeout=2)
+            self.notify(f"Copied {mr_label(m['project_path'], m['iid'])} URL", timeout=2)
 
     async def action_toggle_auto_merge(self) -> None:
         table = self.query_one("#mr-table", DataTable)
@@ -2515,7 +2515,7 @@ class MyMergeRequestsScreen(TabArea, ScreenBase):
             return
         proj = m['project_path'] or ''
         if not proj:
-            self.notify("MR has no project path — cannot save note", severity="warning", timeout=2)
+            self.notify("PR has no project path — cannot save note", severity="warning", timeout=2)
             return
         iid = m['iid']
         repo = proj.rsplit('/', 1)[-1] if proj else 'unknown'
@@ -2527,20 +2527,20 @@ class MyMergeRequestsScreen(TabArea, ScreenBase):
             action, text = result
             if action == "delete":
                 if self.api.config.mr_notes.delete(proj, iid):
-                    self.notify(f"Note deleted for !{iid}", timeout=2)
+                    self.notify(f"Note deleted for {mr_num(proj, iid)}", timeout=2)
                     self._update_table()
                 return
             if action == "save":
                 if not text:
                     if self.api.config.mr_notes.delete(proj, iid):
-                        self.notify(f"Empty note removed for !{iid}", timeout=2)
+                        self.notify(f"Empty note removed for {mr_num(proj, iid)}", timeout=2)
                         self._update_table()
                     return
                 self.api.config.mr_notes.set(proj, iid, text)
-                self.notify(f"Note saved for !{iid}", timeout=2)
+                self.notify(f"Note saved for {mr_num(proj, iid)}", timeout=2)
                 self._update_table()
 
-        self.app.push_screen(MRNoteModal(repo, iid, initial=existing), _after)
+        self.app.push_screen(MRNoteModal(repo, mr_num(proj, iid), initial=existing), _after)
 
     async def action_export(self) -> None:
         if not self.filtered_mrs:
@@ -2568,10 +2568,10 @@ class MyMergeRequestsScreen(TabArea, ScreenBase):
                 self.api.config.set_export_dir(target_dir)
             except Exception:
                 pass
-            self.notify(f"Exported {len(self.filtered_mrs)} MRs → {path}", timeout=4)
+            self.notify(f"Exported {len(self.filtered_mrs)} PRs → {path}", timeout=4)
         self.app.push_screen(
             PathInputModal(
-                title="Export MRs to directory",
+                title="Export PRs to directory",
                 placeholder="/path/to/dir",
                 initial=initial,
             ),
@@ -2593,7 +2593,7 @@ class MyMergeRequestsScreen(TabArea, ScreenBase):
         ts = datetime.now().strftime("%Y%m%d-%H%M%S")
         title_ts = datetime.now().strftime("%Y-%m-%d %H:%M")
         lines = [
-            f"# My Merge Requests",
+            "# My Pull Requests",
             "",
             f"- generated: {title_ts}",
             f"- state: {self.state}",
@@ -2614,7 +2614,7 @@ class MyMergeRequestsScreen(TabArea, ScreenBase):
                 unresolved = self._unresolved_cache.get((m['project_path'], m['iid']))
                 age = format_age(m['updated_at'] or m['created_at'])
                 parts = [
-                    f"**[!{m['iid']}]({m['web_url']})**",
+                    f"**[{mr_num(m['project_path'], m['iid'])}]({m['web_url']})**",
                     title,
                 ]
                 meta = [f"state: {m['state']}"]
@@ -2681,7 +2681,7 @@ class MRDashboardScreen(TabArea, ScreenBase):
         return [
             [("tab", "modules"),  ("/", "filter"),                      ("enter", "open / fold")],
             [("r", "refresh"),    ("b", "browser"),                     ("y", "copy url")],
-            [("p", "pipelines"),  ("t", f"show {self._next_tab()}"),    ("g", "goto MR")],
+            [("p", "pipelines"),  ("t", f"show {self._next_tab()}"),    ("g", "goto PR")],
             [("A", "auto-merge"), ("M", "merge"),                       ("n", "note")],
             [("u", "assign"),     ("←→ ]/[", "tabs"), ("1-5", "tab N"),                      ("esc", "quit")],
         ]
@@ -2691,14 +2691,14 @@ class MRDashboardScreen(TabArea, ScreenBase):
         yield Static(self._breadcrumb(), id="breadcrumb", classes="breadcrumb")
         yield self._tab_strip()
         yield Container(
-            Input(placeholder="/  filter MRs...", id="mr-filter"),
+            Input(placeholder="/  filter PRs...", id="mr-filter"),
             id="filter-bar",
         )
         yield DataTable(id="mr-table")
         yield StatusBar(self._status_text(), id="statusbar")
 
     def _breadcrumb(self):
-        return _breadcrumb_text(["Merge Requests", self.tab.title()])
+        return _breadcrumb_text(["Pull Requests", self.tab.title()])
 
     def _filter_text(self):
         try:
@@ -2729,9 +2729,9 @@ class MRDashboardScreen(TabArea, ScreenBase):
 
     async def on_mount(self) -> None:
         table = self.query_one("#mr-table", DataTable)
-        table.add_columns("●", "Status", "MR", "Title", "Author", "Reviewers", "Threads", "Approvals", "Pipeline", "Updated")
+        table.add_columns("●", "Status", "PR", "Title", "Author", "Reviewers", "Threads", "Approvals", "Pipeline", "Updated")
         table.cursor_type = "row"
-        self._user_loading_label = "loading MRs..."
+        self._user_loading_label = "loading PRs..."
         try:
             self.query_one("#statusbar", StatusBar).set_text(_loading_indicator(self._user_loading_label))
         except Exception:
@@ -2816,7 +2816,7 @@ class MRDashboardScreen(TabArea, ScreenBase):
                     self._rows.append(('mr', list_id, m))
             hidden = blk.get('count', 0) - len(mrs)
             if hidden > 0:
-                table.add_row(blank, blank, blank, Text(f"… {hidden} more (b opens GitLab)", style="dim italic"), *[blank] * 6)
+                table.add_row(blank, blank, blank, Text(f"… {hidden} more (b opens browser)", style="dim italic"), *[blank] * 6)
                 self._rows.append(('more', list_id, None))
         if prev is not None and self._rows:
             table.move_cursor(row=min(prev, len(self._rows) - 1))
@@ -2828,7 +2828,7 @@ class MRDashboardScreen(TabArea, ScreenBase):
         return (
             Text("●", style="bold #f9e2af") if has_note else Text(""),
             _dashboard_badge(list_id, m, self.me),
-            Text(f"{proj.rsplit('/', 1)[-1]}!{m['iid']}", style="bold #89b4fa"),
+            Text(mr_ref(m), style="bold #89b4fa"),
             Text((m.get('title') or '')[:60], style="bold #cdd6f4"),
             Text(m.get('author') or '', style="dim"),
             _reviewers_text(m),
@@ -2873,7 +2873,7 @@ class MRDashboardScreen(TabArea, ScreenBase):
             self.app.switch_screen(MyMergeRequestsScreen(self.api))
             return
         self.tab = nxt
-        await self._show_loading(f"loading {nxt} MRs...")
+        await self._show_loading(f"loading {nxt} PRs...")
         try:
             await self.load_mrs()
         finally:
@@ -2882,7 +2882,7 @@ class MRDashboardScreen(TabArea, ScreenBase):
     async def action_refresh(self) -> None:
         if self._refreshing:
             return
-        await self._show_loading("loading MRs...")
+        await self._show_loading("loading PRs...")
         try:
             await self.load_mrs()
         finally:
@@ -2907,11 +2907,11 @@ class MRDashboardScreen(TabArea, ScreenBase):
 
 def _start_review(screen, project_path: str, iid: int) -> bool:
     try:
-        _spawn_reviewd('--mr', f"{project_path}!{iid}")
+        _spawn_reviewd('--mr', f"{project_path}{mr_num(project_path, iid)}")
     except Exception as e:
         screen.notify(f"Could not start review: {e}", severity="error", timeout=4)
         return False
-    screen.notify(f"Review started for !{iid} — lands in a few minutes", timeout=4)
+    screen.notify(f"Review started for {mr_num(project_path, iid)} — lands in a few minutes", timeout=4)
     return True
 
 
@@ -2940,7 +2940,7 @@ class ReviewModal(ModalScreen[None]):
     def _head(self) -> Text:
         e = self.entry
         t = Text()
-        t.append(f"MR !{self.mr.get('iid')}  ", style="bold #f9e2af")
+        t.append(f"{mr_label(self.mr.get('project_path'), self.mr.get('iid'))}  ", style="bold #f9e2af")
         t.append((self.mr.get('title') or e.get('title') or '')[:80], style="bold #cdd6f4")
         t.append("\n")
         meta = [
@@ -3013,7 +3013,7 @@ class ReviewModal(ModalScreen[None]):
             self.clear_selection()
             return
         if self.body and copy_to_clipboard(self.body):
-            self.notify(f"Copied review for !{self.mr.get('iid')}", timeout=2)
+            self.notify(f"Copied review for {mr_num(self.mr.get('project_path'), self.mr.get('iid'))}", timeout=2)
 
     async def action_post_comment(self) -> None:
         if not self.api or not self.body:
@@ -3028,7 +3028,7 @@ class ReviewModal(ModalScreen[None]):
 
         posted = self.entry.get('posted_at')
         detail = f"already posted {str(posted)[:16]}" if posted else f"{len(body)} chars"
-        self.app.push_screen(ConfirmModal(f"Post review as comment on !{self.mr.get('iid')}?", detail), _after)
+        self.app.push_screen(ConfirmModal(f"Post review as comment on {mr_num(self.mr.get('project_path'), self.mr.get('iid'))}?", detail), _after)
 
     async def _do_post(self, body: str) -> None:
         project_path, iid = self.mr.get('project_path'), self.mr.get('iid')
@@ -3090,14 +3090,14 @@ class MyReviewsScreen(ScreenBase):
         return [
             _host_label(self.api, getattr(self, 'project_path', None)),
             ("Scope", "reviewer"),
-            ("MRs", count),
+            ("PRs", count),
             ("Reviewed", f"{reviewed} ({stale} stale)"),
             ("Auto-review", "ON" if self._auto_review_enabled else "OFF"),
         ]
 
     def _keys(self):
         return [
-            [("tab", "modules"),       ("/", "filter"),        ("enter", "view MR")],
+            [("tab", "modules"),       ("/", "filter"),        ("enter", "view PR")],
             [("r", "refresh"),         ("b", "browser"),       ("y", "copy url")],
             [("v", "view review"),     ("R", "review now"),    ("T", "poll now")],
             [("P", f"auto-review:{'on' if self._auto_review_enabled else 'off'}"), ("a", "approve"), ("n", "note")],
@@ -3108,7 +3108,7 @@ class MyReviewsScreen(ScreenBase):
         yield K9sHeader(self._info_pairs(), self._keys(), id="header")
         yield Static(_breadcrumb_text(["Reviews"]), id="breadcrumb", classes="breadcrumb")
         yield Container(
-            Input(placeholder="/  filter MRs...", id="mr-filter"),
+            Input(placeholder="/  filter PRs...", id="mr-filter"),
             id="filter-bar",
         )
         yield DataTable(id="mr-table")
@@ -3124,7 +3124,7 @@ class MyReviewsScreen(ScreenBase):
             text_filter = self.query_one("#mr-filter", Input).value.strip()
         except Exception:
             pass
-        count = f"{shown}/{total} MRs" if shown != total else f"{total} MRs"
+        count = f"{shown}/{total} PRs" if shown != total else f"{total} PRs"
         todo = sum(1 for m in self.mrs if self._review_state(m) != 'current' and not m.get('user_has_approved'))
         parts = [count, ("needs review", str(todo)), ("dir", str(self.api.config.reviews_dir))]
         if text_filter:
@@ -3300,7 +3300,7 @@ class MyReviewsScreen(ScreenBase):
                 table.add_row(
                     rv,
                     ok,
-                    Text(f"!{m['iid']}", style="bold #89b4fa"),
+                    Text(mr_num(m['project_path'], m['iid']), style="bold #89b4fa"),
                     Text(title[:60], style="bold #cdd6f4"),
                     Text(m.get('author') or '', style="dim"),
                     _pipeline_status_with_id(m.get('head_pipeline_status'), m.get('head_pipeline_id')),
@@ -3337,7 +3337,7 @@ class MyReviewsScreen(ScreenBase):
             return
         entry = self._review_entry(m)
         if not entry:
-            self.notify(f"No review yet for !{m['iid']} — R to run one now", severity="warning", timeout=3)
+            self.notify(f"No review yet for {mr_num(m['project_path'], m['iid'])} — R to run one now", severity="warning", timeout=3)
             return
         if entry.get('status') == 'unread':
             try:
@@ -3390,19 +3390,19 @@ class MyReviewsScreen(ScreenBase):
         if m is None:
             return
         if m.get('state') != 'opened':
-            self.notify(f"Cannot approve — MR is {m.get('state')}", severity="warning", timeout=3)
+            self.notify(f"Cannot approve — {mr_term(m['project_path'])} is {m.get('state')}", severity="warning", timeout=3)
             return
 
         async def _do():
             try:
                 await asyncio.to_thread(self.api.approve_merge_request, m['project_path'], m['iid'])
-                self.notify(f"Approved MR !{m['iid']}", timeout=2)
+                self.notify(f"Approved {mr_label(m['project_path'], m['iid'])}", timeout=2)
                 await self.load_mrs()
             except Exception as e:
                 self.notify(f"Approve failed: {e}", severity="error", timeout=4)
 
         self.app.push_screen(
-            ConfirmModal(f"Approve MR !{m['iid']}?", detail=(m.get('title') or '')[:60]),
+            ConfirmModal(f"Approve {mr_label(m['project_path'], m['iid'])}?", detail=(m.get('title') or '')[:60]),
             lambda ok: asyncio.ensure_future(_do()) if ok else None,
         )
 
@@ -3434,7 +3434,7 @@ class ProjectMergeRequestsScreen(TabArea, ScreenBase):
             _host_label(self.api, getattr(self, 'project_path', None)),
             ("Project", self.project_path),
             ("State", _mr_state_label(self.state)),
-            ("MRs", count),
+            (f"{mr_term(self.project_path)}s", count),
         ]
 
     def _keys(self):
@@ -3451,14 +3451,14 @@ class ProjectMergeRequestsScreen(TabArea, ScreenBase):
         yield Static(self._breadcrumb(), id="breadcrumb", classes="breadcrumb")
         yield self._tab_strip()
         yield Container(
-            Input(placeholder="/  filter MRs...", id="proj-mr-filter"),
+            Input(placeholder=f"/  filter {mr_term(self.project_path)}s...", id="proj-mr-filter"),
             id="filter-bar",
         )
         yield DataTable(id="proj-mr-table")
         yield StatusBar(self._status_text(), id="statusbar")
 
     def _breadcrumb(self):
-        return _breadcrumb_text([self.project_path or "Project", "Merge Requests"])
+        return _breadcrumb_text([self.project_path or "Project", f"{mr_term(self.project_path, long=True)}s"])
 
     def _status_text(self):
         if self._fetch_error:
@@ -3470,7 +3470,8 @@ class ProjectMergeRequestsScreen(TabArea, ScreenBase):
             text_filter = self.query_one("#proj-mr-filter", Input).value.strip()
         except Exception:
             pass
-        count = f"{shown}/{total} MRs" if shown != total else f"{total} MRs"
+        term = f"{mr_term(self.project_path)}s"
+        count = f"{shown}/{total} {term}" if shown != total else f"{total} {term}"
         parts = [count, ("state", _mr_state_label(self.state))]
         if text_filter:
             parts.append(("filter", text_filter))
@@ -3491,9 +3492,9 @@ class ProjectMergeRequestsScreen(TabArea, ScreenBase):
 
     async def on_mount(self) -> None:
         table = self.query_one("#proj-mr-table", DataTable)
-        table.add_columns("IID", "Title", "MR", "Auto", "Pipeline", "Author", "Age")
+        table.add_columns("IID", "Title", mr_term(self.project_path), "Auto", "Pipeline", "Author", "Age")
         table.cursor_type = "row"
-        self._user_loading_label = "loading MRs..."
+        self._user_loading_label = f"loading {mr_term(self.project_path)}s..."
         try:
             sb = self.query_one("#statusbar", StatusBar)
             sb.set_text(_loading_indicator(self._user_loading_label))
@@ -3592,7 +3593,7 @@ class ProjectMergeRequestsScreen(TabArea, ScreenBase):
         prev = table.cursor_row
         table.clear()
         for m in self.filtered_mrs:
-            iid = Text(f"!{m['iid']}", style="bold #89b4fa")
+            iid = Text(mr_num(self.project_path, m['iid']), style="bold #89b4fa")
             title = m['title'] or ''
             if m['draft']:
                 title = f"[draft] {title}"
@@ -3624,7 +3625,7 @@ class ProjectMergeRequestsScreen(TabArea, ScreenBase):
     async def action_refresh(self) -> None:
         if self._refreshing:
             return
-        await self._show_loading("loading MRs...")
+        await self._show_loading(f"loading {mr_term(self.project_path)}s...")
         try:
             await self.load_mrs()
         finally:
@@ -3641,7 +3642,7 @@ class ProjectMergeRequestsScreen(TabArea, ScreenBase):
 
     async def _set_state(self, state) -> None:
         self.state = state
-        await self._show_loading(f"loading {_mr_state_label(state)} MRs...")
+        await self._show_loading(f"loading {_mr_state_label(state)} {mr_term(self.project_path)}s...")
         try:
             await self.load_mrs()
         finally:
@@ -3663,7 +3664,7 @@ class ProjectMergeRequestsScreen(TabArea, ScreenBase):
         if table.cursor_row is not None and table.cursor_row < len(self.filtered_mrs):
             m = self.filtered_mrs[table.cursor_row]
             if copy_to_clipboard(m['web_url']):
-                self.notify(f"Copied MR !{m['iid']} URL", timeout=2)
+                self.notify(f"Copied {mr_label(self.project_path, m['iid'])} URL", timeout=2)
 
     async def action_toggle_auto_merge(self) -> None:
         table = self.query_one("#proj-mr-table", DataTable)
@@ -3741,7 +3742,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
         title = (self.mr or {}).get('title') or ''
         return {
             'key': self._tab_key(),
-            'label': f"!{self.iid} {title[:16]}".rstrip(),
+            'label': f"{mr_num(self.project_path, self.iid)} {title[:16]}".rstrip(),
             'project': self.project_path,
             'iid': self.iid,
         }
@@ -3751,7 +3752,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
             return [
                 _host_label(self.api, getattr(self, 'project_path', None)),
                 ("Project", self.project_path),
-                ("MR", f"!{self.iid}"),
+                (mr_term(self.project_path), mr_num(self.project_path, self.iid)),
                 ("Status", "loading..."),
             ]
         m = self.mr
@@ -3761,7 +3762,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
         return [
             _host_label(self.api, getattr(self, 'project_path', None)),
             ("Project", self.project_path),
-            ("MR", f"!{m['iid']}  {title}"),
+            (mr_term(self.project_path), f"{mr_num(self.project_path, m['iid'])}  {title}"),
             ("State", state_label),
             ("Pipeline", pipeline),
             ("Author", m['author'] or 'unknown'),
@@ -3773,7 +3774,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
         auto_label = "auto off" if self._refresh_timer is not None else "auto on"
         return [
             [("r", "refresh"),    ("b", "browser"),    ("y", "copy url")],
-            [("p", "pipelines"),  ("k", "commits"),    ("g", "goto MR")],
+            [("p", "pipelines"),  ("k", "commits"),    ("g", f"goto {mr_term(self.project_path)}")],
             [("a", "approve"),    ("c", "comment"),    ("x", "close")],
             [("A", "auto-merge"), ("f", resolved_label),("t", auto_label)],
             [("M", "merge"),      ("v", "review"),     ("R", "review now")],
@@ -3807,7 +3808,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
         yield StatusBar(self._status_text(), id="statusbar")
 
     def _breadcrumb(self):
-        return _breadcrumb_text([self.project_path or "Project", f"MR !{self.iid}"])
+        return _breadcrumb_text([self.project_path or "Project", mr_label(self.project_path, self.iid)])
 
     def _status_text(self):
         if not self.mr:
@@ -3840,7 +3841,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
         if self.project_path:
             self.api.config.recent_projects.remember(self.project_path)
         self._tab_register()
-        self._user_loading_label = "loading MR..."
+        self._user_loading_label = f"loading {mr_term(self.project_path)}..."
         try:
             sb = self.query_one("#statusbar", StatusBar)
             sb.set_text(_loading_indicator(self._user_loading_label))
@@ -3897,7 +3898,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
     def _build_left_col(self) -> Text:
         m = self.mr
         rows = [
-            ("ID", Text(f"!{m['iid']}  (id {m['id']})", style="#cdd6f4")),
+            ("ID", Text(f"{mr_num(self.project_path, m['iid'])}  (id {m['id']})", style="#cdd6f4")),
             ("Title", Text(m['title'] or '', style="bold #cdd6f4")),
             ("Author", Text(m['author'] or 'unknown', style="#cdd6f4")),
             ("Assignee", Text(", ".join(m.get('assignees') or []) or "—", style="#cdd6f4")),
@@ -4148,7 +4149,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
     def _render_body(self) -> None:
         if not self.mr:
             try:
-                self.query_one("#mr-col-left", Static).update(Text("MR not found", style="bold #f38ba8"))
+                self.query_one("#mr-col-left", Static).update(Text(f"{mr_term(self.project_path)} not found", style="bold #f38ba8"))
                 self.query_one("#mr-col-right", Static).update("")
                 self.query_one("#mr-approvals", Static).update("")
                 self.query_one("#mr-review", Static).update("")
@@ -4179,7 +4180,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
     async def action_refresh(self) -> None:
         if self._refreshing:
             return
-        await self._show_loading("loading MR...")
+        await self._show_loading(f"loading {mr_term(self.project_path)}...")
         try:
             await self.load_mr()
         finally:
@@ -4191,7 +4192,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
 
     async def action_yank(self) -> None:
         if self.mr and copy_to_clipboard(self.mr['web_url']):
-            self.notify(f"Copied MR !{self.mr['iid']} URL", timeout=2)
+            self.notify(f"Copied {mr_label(self.project_path, self.iid)} URL", timeout=2)
 
     async def action_pipelines(self) -> None:
         if not self.mr:
@@ -4203,7 +4204,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
             return
         entry = self._review_entry()
         if not entry:
-            self.notify(f"No local review for !{self.iid}", severity="warning", timeout=3)
+            self.notify(f"No local review for {mr_num(self.project_path, self.iid)}", severity="warning", timeout=3)
             return
         if entry.get('status') == 'unread':
             try:
@@ -4235,7 +4236,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
         if self._greptile_url:
             webbrowser.open(self._greptile_url)
         else:
-            self.notify("No Greptile link on this MR", timeout=2)
+            self.notify(f"No Greptile link on this {mr_term(self.project_path)}", timeout=2)
 
     async def action_focus_greptile(self) -> None:
         try:
@@ -4244,7 +4245,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
         except Exception:
             return
         if not pane.display:
-            self.notify("No Greptile review on this MR", timeout=2)
+            self.notify(f"No Greptile review on this {mr_term(self.project_path)}", timeout=2)
             return
         (body if pane.has_focus else pane).focus()
 
@@ -4291,7 +4292,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
         if not self.mr:
             return
         if self.mr['state'] != 'opened':
-            self.notify(f"Cannot approve — MR is {self.mr['state']}", severity="warning", timeout=3)
+            self.notify(f"Cannot approve — {mr_term(self.project_path)} is {self.mr['state']}", severity="warning", timeout=3)
             return
 
         def _after(confirmed):
@@ -4299,7 +4300,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
                 asyncio.ensure_future(self._do_approve())
 
         modal = ConfirmModal(
-            f"Approve MR !{self.mr['iid']}?",
+            f"Approve {mr_label(self.project_path, self.iid)}?",
             detail=(self.mr['title'] or '')[:60],
         )
         self.app.push_screen(modal, _after)
@@ -4307,7 +4308,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
     async def _do_approve(self) -> None:
         try:
             await asyncio.to_thread(self.api.approve_merge_request, self.project_path, self.iid)
-            self.notify(f"Approved MR !{self.iid}", timeout=2)
+            self.notify(f"Approved {mr_label(self.project_path, self.iid)}", timeout=2)
             await self.load_mr()
         except Exception as e:
             self.notify(f"Approve failed: {e}", severity="error", timeout=4)
@@ -4319,7 +4320,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
         if not self.mr:
             return
         if self.mr['state'] != 'opened':
-            self.notify(f"Cannot close — MR is {self.mr['state']}", severity="warning", timeout=3)
+            self.notify(f"Cannot close — {mr_term(self.project_path)} is {self.mr['state']}", severity="warning", timeout=3)
             return
 
         def _after(confirmed):
@@ -4327,7 +4328,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
                 asyncio.ensure_future(self._do_close())
 
         modal = ConfirmModal(
-            f"Close MR !{self.mr['iid']}?",
+            f"Close {mr_label(self.project_path, self.iid)}?",
             detail=(self.mr['title'] or '')[:60],
         )
         self.app.push_screen(modal, _after)
@@ -4335,7 +4336,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
     async def _do_close(self) -> None:
         try:
             await asyncio.to_thread(self.api.close_merge_request, self.project_path, self.iid)
-            self.notify(f"Closed MR !{self.iid}", timeout=2)
+            self.notify(f"Closed {mr_label(self.project_path, self.iid)}", timeout=2)
             await self.load_mr()
         except Exception as e:
             self.notify(f"Close failed: {e}", severity="error", timeout=4)
@@ -4349,7 +4350,7 @@ class MergeRequestDetailScreen(TabArea, ScreenBase):
                 asyncio.ensure_future(self._do_comment(body))
 
         modal = TextInputModal(
-            f"Comment on MR !{self.iid}",
+            f"Comment on {mr_label(self.project_path, self.iid)}",
             placeholder="Type your comment...",
         )
         self.app.push_screen(modal, _after)
@@ -4387,7 +4388,7 @@ class MRPipelineListScreen(ScreenBase):
         return [
             _host_label(self.api, getattr(self, 'project_path', None)),
             ("Project", self.project_path),
-            ("MR", f"!{self.mr['iid']}  {(self.mr.get('title') or '')[:40]}"),
+            (mr_term(self.project_path), f"{mr_num(self.project_path, self.mr['iid'])}  {(self.mr.get('title') or '')[:40]}"),
             ("Source", self.mr.get('source_branch') or ''),
             ("Pipelines", counts),
         ]
@@ -4408,12 +4409,12 @@ class MRPipelineListScreen(ScreenBase):
     def _breadcrumb(self):
         return _breadcrumb_text([
             self.project_path or "Project",
-            f"MR !{self.mr['iid']}",
+            mr_label(self.project_path, self.mr['iid']),
             "Pipelines",
         ])
 
     def _status_text(self):
-        parts = [f"{len(self.pipelines)} pipelines", ("MR", f"!{self.mr['iid']}")]
+        parts = [f"{len(self.pipelines)} pipelines", (mr_term(self.project_path), mr_num(self.project_path, self.mr['iid']))]
         if self.related:
             parts.insert(1, ("related", str(len(self.related))))
         return _status_line(parts)
@@ -4503,7 +4504,7 @@ class MRPipelineListScreen(ScreenBase):
             id_text = Text(str(p['id']), style="bold #89b4fa" if i == 0 else "bold")
             ref_text = Text((p['ref'] or '')[:40], style="cyan")
             table.add_row(
-                Text("MR", style="bold #89b4fa"),
+                Text(mr_term(self.project_path), style="bold #89b4fa"),
                 id_text,
                 status_badge(p['status']),
                 ref_text,
@@ -4874,7 +4875,7 @@ class MRCommitListScreen(ScreenBase):
         return [
             _host_label(self.api, getattr(self, 'project_path', None)),
             ("Project", self.project_path),
-            ("MR", f"!{self.mr['iid']}  {(self.mr.get('title') or '')[:40]}"),
+            (mr_term(self.project_path), f"{mr_num(self.project_path, self.mr['iid'])}  {(self.mr.get('title') or '')[:40]}"),
             ("Source", self.mr.get('source_branch') or ''),
             ("Commits", str(len(self.commits))),
         ]
@@ -4894,12 +4895,12 @@ class MRCommitListScreen(ScreenBase):
     def _breadcrumb(self):
         return _breadcrumb_text([
             self.project_path or "Project",
-            f"MR !{self.mr['iid']}",
+            mr_label(self.project_path, self.mr['iid']),
             "Commits",
         ])
 
     def _status_text(self):
-        return _status_line([f"{len(self.commits)} commits", ("MR", f"!{self.mr['iid']}")])
+        return _status_line([f"{len(self.commits)} commits", (mr_term(self.project_path), mr_num(self.project_path, self.mr['iid']))])
 
     def _refresh_status(self) -> None:
         try:
@@ -5034,7 +5035,7 @@ class TagListScreen(ScreenBase):
     def _keys(self):
         return [
             [("/", "filter"),  ("enter", "pipeline"),  ("r", "refresh")],
-            [("t", "create+push tag"),  ("R", "rollback/re-run")] + ([("V", "revert+MR")] if self._can_revert() else []),
+            [("t", "create+push tag"),  ("R", "rollback/re-run")] + ([("V", f"revert+{mr_term(self.project_path)}")] if self._can_revert() else []),
             [("b", "browser"),  ("y", "copy url"),  ("q", "back")],
         ]
 
@@ -5335,7 +5336,7 @@ class TagListScreen(ScreenBase):
         self.app.push_screen(
             ConfirmModal(
                 f"Revert tag {name}?",
-                detail=f"opens MR reverting {t['short_sha'] or sha[:8]} into {target}",
+                detail=f"opens {mr_term(self.project_path)} reverting {t['short_sha'] or sha[:8]} into {target}",
             ),
             _confirm,
         )
@@ -5345,7 +5346,7 @@ class TagListScreen(ScreenBase):
             mr = await asyncio.to_thread(
                 self.api.revert_tag_commit, self.project_path, name, sha, self.default_branch or None
             )
-            self.notify(f"Revert MR !{mr['iid']} opened → {mr['target_branch']}", timeout=5)
+            self.notify(f"Revert {mr_label(self.project_path, mr['iid'])} opened → {mr['target_branch']}", timeout=5)
             if mr.get('web_url'):
                 webbrowser.open(mr['web_url'])
         except Exception as e:
@@ -5394,7 +5395,7 @@ class ProjectHubScreen(ScreenBase):
         if self._loaded:
             pairs += [
                 ("Commits", f"{len(self._commits_all)} · {self.window_days}d"),
-                ("MRs", f"{len(self._mrs_all)} open"),
+                (f"{mr_term(self.project_path)}s", f"{len(self._mrs_all)} open"),
                 ("Tags", f"latest {self._tags_all[0]['name']}" if self._tags_all else "none"),
                 ("Pipeline", self._pipes_all[0]['status'] if self._pipes_all else "none"),
             ]
@@ -5406,7 +5407,7 @@ class ProjectHubScreen(ScreenBase):
     def _keys(self):
         return [
             [("[ ]", "section"), ("enter", "open"),     ("t", f"window:{self.window_days}d")],
-            [("C", "commits"),   ("M", "MRs"),          ("P", "pipelines")],
+            [("C", "commits"),   ("M", f"{mr_term(self.project_path)}s"), ("P", "pipelines")],
             [("T", "tags"),      ("b", "browser"),      ("y", "copy url")],
             [("r", "refresh"),   ("m", "modules"),      ("q", "back")],
         ]
@@ -5416,7 +5417,7 @@ class ProjectHubScreen(ScreenBase):
         yield Static(self._breadcrumb(), id="breadcrumb", classes="breadcrumb")
         yield ScrollableContainer(
             Container(
-                Static("Merge Requests", id="hub-mrs-title", classes="hub-panel-title"),
+                Static(f"{mr_term(self.project_path, long=True)}s", id="hub-mrs-title", classes="hub-panel-title"),
                 DataTable(id="hub-mrs"),
                 classes="hub-panel",
             ),
@@ -5460,7 +5461,7 @@ class ProjectHubScreen(ScreenBase):
     async def on_mount(self) -> None:
         for tid, cols in (
             ("#hub-commits", ("Author", "Message", "Pipe")),
-            ("#hub-mrs", ("MR", "Title", "State")),
+            ("#hub-mrs", (mr_term(self.project_path), "Title", "State")),
             ("#hub-pipelines", ("Status", "Ref", "Age")),
             ("#hub-tags", ("Tag", "Date", "Commit")),
         ):
@@ -5594,11 +5595,11 @@ class ProjectHubScreen(ScreenBase):
         t = self.query_one("#hub-mrs", DataTable)
         t.clear()
         for m in self._mrs_shown:
-            iid = Text(f"!{m.get('iid')}", style="#f9e2af")
+            iid = Text(mr_num(self.project_path, m.get('iid')), style="#f9e2af")
             title = Text((m.get('title') or '')[:48], style="#cdd6f4")
             t.add_row(iid, title, _mr_state_badge(m.get('state'), m))
         if not self._mrs_shown:
-            t.add_row(Text("—", style="dim"), Text("no open MRs", style="dim italic"), Text(""))
+            t.add_row(Text("—", style="dim"), Text(f"no open {mr_term(self.project_path)}s", style="dim italic"), Text(""))
 
     def _fill_pipes(self) -> None:
         t = self.query_one("#hub-pipelines", DataTable)
@@ -5790,7 +5791,7 @@ class MyWorkScreen(ScreenBase):
             repos = len({(m.get('project_path') or '') for m in self._mrs})
             pairs += [
                 ("Favorites", str(len(self._favs))),
-                ("Open MRs", f"{len(self._mrs)} · {repos} repos · {sum(map(self._stale, self._mrs))} stale"),
+                ("Open PRs", f"{len(self._mrs)} · {repos} repos · {sum(map(self._stale, self._mrs))} stale"),
             ]
             live = [d for d in self._deploys if d.get('status') not in TERMINAL_STATUSES]
             if live:
@@ -5800,8 +5801,8 @@ class MyWorkScreen(ScreenBase):
     def _keys(self):
         return [
             [("[ ]", "section"), ("enter", "open"),  ("r", "refresh")],
-            [("M", "MRs"),       ("P", "pipelines"), ("m", "modules")],
-            [("b", "browser"),   ("y", "copy url"),  ("w", "watch MR")],
+            [("M", "PRs"),       ("P", "pipelines"), ("m", "modules")],
+            [("b", "browser"),   ("y", "copy url"),  ("w", "watch PR")],
             [("esc", "quit")],
         ]
 
@@ -5816,7 +5817,7 @@ class MyWorkScreen(ScreenBase):
                 classes="hub-panel",
             ),
             Container(
-                Static("My Open MRs", id="work-mrs-title", classes="hub-panel-title"),
+                Static("My Open PRs", id="work-mrs-title", classes="hub-panel-title"),
                 DataTable(id="work-mrs"),
                 id="work-mrs-panel",
                 classes="hub-panel",
@@ -5846,9 +5847,9 @@ class MyWorkScreen(ScreenBase):
 
     async def on_mount(self) -> None:
         for tid, cols in (
-            ("#work-favs", ("Project", "MRs", "Pipeline", "Active")),
+            ("#work-favs", ("Project", "PRs", "Pipeline", "Active")),
             ("#work-deploys", ("Project", "Tag", "Status", "Age")),
-            ("#work-mrs", ("Project / MR", "Created", "Status", "Held by", "Watch", "Title", "Branch")),
+            ("#work-mrs", ("Project / PR", "Created", "Status", "Held by", "Watch", "Title", "Branch")),
         ):
             t = self.query_one(tid, DataTable)
             t.add_columns(*cols)
@@ -5912,7 +5913,7 @@ class MyWorkScreen(ScreenBase):
             mrs = await asyncio.to_thread(self.api.get_my_merge_requests, 'opened', 100)
         except Exception as e:
             mrs = []
-            self.notify(f"Could not load MRs: {e}", severity="error", timeout=4)
+            self.notify(f"Could not load PRs: {e}", severity="error", timeout=4)
         self._mrs = mrs if isinstance(mrs, list) else []
         await self._load_watches()
         counts = {}
@@ -6051,12 +6052,11 @@ class MyWorkScreen(ScreenBase):
                 _, project, n = entry
                 label = Text(f"▸ {project}", style="bold #f9e2af")
                 if n > 1:
-                    label.append(f"  ({n} MRs)", style="dim #a6adc8")
+                    label.append(f"  ({n} {mr_term(project)}s)", style="dim #a6adc8")
                 t.add_row(label, *[Text("")] * 6)
             else:
                 m = entry[1]
-                mark = '#' if is_github_key(m.get('project_path')) else '!'
-                iid = Text(f"   {mark}{m.get('iid')}", style="#cdd6f4")
+                iid = Text(f"   {mr_num(m.get('project_path'), m.get('iid'))}", style="#cdd6f4")
                 branch = Text(m.get('source_branch') or '', style="#89b4fa")
                 title = Text((m.get('title') or '')[:40], style="#cdd6f4")
                 created = Text(format_age(m['created_at']) if m.get('created_at') else '—', style="dim italic")
@@ -6069,7 +6069,7 @@ class MyWorkScreen(ScreenBase):
                 watched = Text("● live", style="#a6e3a1") if mr_ref(m) in self._watches else Text("")
                 t.add_row(iid, created, badge, held, watched, title, branch)
         if not self._mr_rows:
-            t.add_row(Text("no open MRs", style="dim italic"), *[Text("")] * 6)
+            t.add_row(Text("no open PRs", style="dim italic"), *[Text("")] * 6)
         if prev:
             try:
                 t.move_cursor(row=min(prev, t.row_count - 1))
@@ -6197,7 +6197,7 @@ class MyWorkScreen(ScreenBase):
     async def action_watch(self) -> None:
         f = self._focused()
         if not f or f[0] != 'mr':
-            self.notify("Select an MR first", timeout=2)
+            self.notify("Select a PR first", timeout=2)
             return
         ref = mr_ref(f[1])
         await self._load_watches()
@@ -6844,15 +6844,15 @@ class MRNoteModal(ModalScreen[tuple[str, str] | None]):
     Returns ('save', text) on ctrl+s, ('delete', '') on ctrl+d, None on esc.
     """
 
-    def __init__(self, project_repo: str, mr_iid: int, initial: str = ""):
+    def __init__(self, project_repo: str, num: str, initial: str = ""):
         super().__init__()
         self.project_repo = project_repo
-        self.mr_iid = mr_iid
+        self.num = num
         self.initial = initial
 
     def compose(self) -> ComposeResult:
         header = Text()
-        header.append(f"Note · {self.project_repo} !{self.mr_iid}", style="bold #cdd6f4")
+        header.append(f"Note · {self.project_repo} {self.num}", style="bold #cdd6f4")
         header.append("\n")
         hints = "ctrl+s save · esc cancel"
         if self.initial:
@@ -6948,7 +6948,7 @@ class MRPickerModal(ModalScreen[tuple[str, int] | None]):
 
     def compose(self) -> ComposeResult:
         header = Text()
-        header.append("Open MR by ID", style="bold #cdd6f4")
+        header.append(f"Open {mr_term(self.default_project)} by ID", style="bold #cdd6f4")
         header.append("\n")
         header.append("→/tab accept suggestion · ctrl+d remove current from recents · esc cancel",
                       style="dim #a6adc8")
@@ -6962,7 +6962,7 @@ class MRPickerModal(ModalScreen[tuple[str, int] | None]):
                 id="picker-project",
                 suggester=suggester,
             ),
-            Label("MR ID", classes="picker-label"),
+            Label(f"{mr_term(self.default_project)} ID", classes="picker-label"),
             Input(placeholder="123", id="picker-iid"),
             Static("", id="picker-error"),
             id="picker-box",
@@ -7058,7 +7058,7 @@ class UserPickerModal(ModalScreen[dict | None]):
         from textual.widgets import OptionList
 
         header = Text()
-        header.append(f"Assign MR · {self.project_path}", style="bold #cdd6f4")
+        header.append(f"Assign {mr_term(self.project_path)} · {self.project_path}", style="bold #cdd6f4")
         header.append("\n")
         header.append("type to filter · ↑↓ move · enter assign · ctrl+r reload users · esc cancel",
                       style="dim #a6adc8")
@@ -7177,12 +7177,12 @@ class ModuleModal(ModalScreen[str | None]):
     """Module switcher. Returns selected module id or None on cancel."""
 
     MODULES = [
-        (MODULE_MYWORK,    "1", "My Work",     "favorites, my open MRs, tag deploys"),
-        (MODULE_PROJECTS,  "2", "Project Hub", "favorites + MRs, pipelines, commits, tags"),
-        (MODULE_MRS,       "3", "MRs",       "dashboard: active, merged, list"),
+        (MODULE_MYWORK,    "1", "My Work",     "favorites, my open PRs, tag deploys"),
+        (MODULE_PROJECTS,  "2", "Project Hub", "favorites + PRs, pipelines, commits, tags"),
+        (MODULE_MRS,       "3", "PRs",       "dashboard: active, merged, list"),
         (MODULE_PIPELINES, "4", "Pipelines", "my pipelines (across favorites)"),
         (MODULE_TAGS,      "5", "Tags",      "project tags + create/push"),
-        (MODULE_REVIEWS,   "6", "Reviews",   "MRs where I am reviewer + local AI reviews"),
+        (MODULE_REVIEWS,   "6", "Reviews",   "PRs where I am reviewer + local AI reviews"),
     ]
 
     BINDINGS = [
@@ -8105,7 +8105,7 @@ def _detect_cwd_branch() -> str:
 
 def main():
     _dbg(f"=== forgehand start version={__version__} argv={sys.argv[1:]!r} ===")
-    parser = argparse.ArgumentParser(prog="forgehand", description="Terminal UI for GitLab and GitHub pipelines and merge requests")
+    parser = argparse.ArgumentParser(prog="forgehand", description="Terminal UI for GitLab and GitHub pipelines and pull requests")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("-p", "--project", help="Project path (group/project) to jump into directly")
     parser.add_argument("--days", type=int, default=DEFAULT_PIPELINE_AGE_DAYS,

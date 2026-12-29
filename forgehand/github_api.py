@@ -23,6 +23,21 @@ def repo_of(key):
     return str(key)[len(GH_PREFIX):] if is_github_key(key) else str(key or '')
 
 
+def mr_term(key=None, long=False):
+    gitlab = bool(key) and not is_github_key(key)
+    if long:
+        return 'Merge Request' if gitlab else 'Pull Request'
+    return 'MR' if gitlab else 'PR'
+
+
+def mr_num(key, iid):
+    return f"{'#' if is_github_key(key) else '!'}{iid}"
+
+
+def mr_label(key, iid):
+    return f"{mr_term(key)} {mr_num(key, iid)}"
+
+
 def github_key(owner_repo):
     return GH_PREFIX + owner_repo.strip('/')
 

@@ -10,14 +10,14 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .github_api import is_github_key
+from .github_api import mr_num
 
 _REF = re.compile(r'[\w.-]+[#!]\d+')
 
 
 def mr_ref(m):
     path = m.get('project_path') or ''
-    return f"{path.rsplit('/', 1)[-1]}{'#' if is_github_key(path) else '!'}{m.get('iid')}"
+    return f"{path.rsplit('/', 1)[-1]}{mr_num(path, m.get('iid'))}"
 
 
 def is_stale(m, days, now=None):

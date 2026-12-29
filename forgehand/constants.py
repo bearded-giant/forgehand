@@ -71,7 +71,7 @@ MR_DASHBOARD_LISTS = [
     ('reviews_requested', 'Review requested', 'active', 1, _REVIEWING,
      'state: opened, reviewStates: [UNAPPROVED, UNREVIEWED, REVIEW_STARTED]'),
     # gitlab's or:{reviewerWildcard: NONE} is a no-op on its own; reviewerWildcardId filters
-    ('assigned_to_you', 'Your merge requests', 'active', 1, _AUTHORED,
+    ('assigned_to_you', 'Your pull requests', 'active', 1, _AUTHORED,
      _MINE + 'state: opened, reviewerWildcardId: NONE'),
     ('waiting_for_assignee', 'Waiting for author or assignee', 'active', 2, _REVIEWING,
      'state: opened, reviewStates: [REVIEWED, REQUESTED_CHANGES]'),
@@ -85,7 +85,7 @@ MR_DASHBOARD_LISTS = [
      'not: {reviewStates: [REQUESTED_CHANGES, REVIEWED, UNREVIEWED, REVIEW_STARTED, UNAPPROVED]}'),
     ('merged_recently_reviews', 'Reviews', 'merged', 1, _REVIEWING,
      'state: merged, mergedAfter: $mergedAfter, sort: MERGED_AT_DESC'),
-    ('merged_recently_assigned', 'Your merge requests', 'merged', 1, _AUTHORED,
+    ('merged_recently_assigned', 'Your pull requests', 'merged', 1, _AUTHORED,
      _MINE + 'state: merged, mergedAfter: $mergedAfter, sort: MERGED_AT_DESC'),
 ]
 MERGED_WINDOW_CYCLE = [1, 7, 10]

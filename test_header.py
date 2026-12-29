@@ -2,7 +2,7 @@ from forgehand.formatting import _header_layout, _key_lines
 
 ROWS = [
     [("r", "refresh"), ("b", "browser"), ("y", "copy url")],
-    [("p", "pipelines"), ("k", "commits"), ("g", "goto MR")],
+    [("p", "pipelines"), ("k", "commits"), ("g", "goto PR")],
     [("a", "approve"), ("c", "comment"), None],
     [("q", "back")],
 ]
@@ -18,4 +18,4 @@ def test_key_rows_reflow_to_column_count_and_drop_gaps():
     assert three[2].split() == ["<a>", "approve", "<c>", "comment", "<q>", "back"]
     five = [str(line) for line in _key_lines(ROWS, cols=5)]
     assert len(five) == 2
-    assert five[1].split() == ["<g>", "goto", "MR", "<a>", "approve", "<c>", "comment", "<q>", "back"]
+    assert five[1].split() == ["<g>", "goto", "PR", "<a>", "approve", "<c>", "comment", "<q>", "back"]

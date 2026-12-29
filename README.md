@@ -1,6 +1,6 @@
 # Forgehand - K9s for GitLab and GitHub
 
-A K9s-style Terminal User Interface for GitLab and GitHub. Real-time pipeline monitoring, cross-project merge request triage, a per-project dashboard, commit and tag browsing, and quick actions (merge an MR, create a tag, roll a deploy back to a previous tag) — all without leaving the terminal.
+A K9s-style Terminal User Interface for GitLab and GitHub. Real-time pipeline monitoring, cross-project pull request triage, a per-project dashboard, commit and tag browsing, and quick actions (merge a PR, create a tag, roll a deploy back to a previous tag) — all without leaving the terminal.
 
 <p align="center">
   <a href="forgehand-assets/Pipeline-list.png"><img src="forgehand-assets/Pipeline-list.png" alt="forgehand pipeline list" width="900"></a>
@@ -62,11 +62,11 @@ GitHub:
 export GITHUB_TOKEN=ghp_...        # classic PAT with repo scope, or a fine-grained token
 ```
 
-With no `GITHUB_TOKEN` and no token file, forgehand asks `gh auth token`, so a `gh auth login` is enough on a laptop. Set both hosts and every cross-project screen (My Work, MR dashboard, Reviews, My Pipelines, project picker) reads from both at once.
+With no `GITHUB_TOKEN` and no token file, forgehand asks `gh auth token`, so a `gh auth login` is enough on a laptop. Set both hosts and every cross-project screen (My Work, PR dashboard, Reviews, My Pipelines, project picker) reads from both at once.
 
 ### GitHub projects
 
-A GitHub repo is addressed as `gh:owner/repo` everywhere a GitLab project path goes: favorites, `-p`, `GITLAB_PROJECT`, MR notes, review files, `forgehand-jirad --mr gh:owner/repo#12`. The same screens work on it with these differences.
+A GitHub repo is addressed as `gh:owner/repo` everywhere a GitLab project path goes: favorites, `-p`, `GITLAB_PROJECT`, PR notes, review files, `forgehand-jirad --mr gh:owner/repo#12`. The same screens work on it with these differences.
 
 | Screen | On GitHub |
 |--------|-----------|
@@ -74,8 +74,12 @@ A GitHub repo is addressed as `gh:owner/repo` everywhere a GitLab project path g
 | Jobs | Run jobs. There are no stages, so the stage column is blank. Child pipelines do not exist. |
 | Job detail | GitHub serves a job's log only after it finishes. While it runs you see the step list with per-step status; the log replaces it when the job completes. |
 | My Tag Deploys | Rows come from the repo's Deployments (what Vercel and a deploy workflow write), not from tag runs. |
-| MR detail | Approvals are the PR's review decision plus who approved. Threads are review threads, review bodies, and issue comments. Auto-merge needs the repo setting "Allow auto-merge". |
+| PR detail | Approvals are the PR's review decision plus who approved. Threads are review threads, review bodies, and issue comments. Auto-merge needs the repo setting "Allow auto-merge". |
 | Tags | `R` dispatches the first active workflow on the tag (the workflow needs `workflow_dispatch`). `V` (revert) is hidden: GitHub has no revert endpoint. |
+
+### PR or MR
+
+Screens that span projects (My Work, the PR dashboard, Reviews, the module switcher) say PR. Inside a repo the wording follows its host: MR and `!12` on GitLab, PR and `#12` on GitHub. This README says PR for both.
 
 ### Optional Environment Variables
 ```bash
@@ -88,8 +92,8 @@ export FORGEHAND_REVIEWS_ENABLED=0              # kill switch for the auto-revie
 Override default refresh cadences for each view. Useful when GitLab traces are large and the log view auto-refresh appears stalled — bump `FORGEHAND_FETCH_TIMEOUT` and/or `FORGEHAND_TRACE_REFRESH_INTERVAL` so the trace GET completes before the next tick.
 
 ```bash
-export FORGEHAND_PIPELINE_REFRESH_INTERVAL=120  # pipeline lists, MR detail, home, tags refresh (default: 120s)
-export FORGEHAND_MR_REFRESH_INTERVAL=120        # MR lists, dashboard, reviews refresh (default: 120s)
+export FORGEHAND_PIPELINE_REFRESH_INTERVAL=120  # pipeline lists, PR detail, home, tags refresh (default: 120s)
+export FORGEHAND_MR_REFRESH_INTERVAL=120        # PR lists, dashboard, reviews refresh (default: 120s)
 export FORGEHAND_JOB_REFRESH_INTERVAL=120       # job list refresh (default: 120s)
 export FORGEHAND_LOG_REFRESH_INTERVAL=5         # log view: status/duration meta tick (default: 5s)
 export FORGEHAND_TRACE_REFRESH_INTERVAL=2       # log view: trace fetch cadence (default: 2s)
@@ -123,7 +127,7 @@ Configuration can also be stored in `~/.config/forgehand/config.json`:
 }
 ```
 
-The `watch` block drives the **My Open MRs** panel. An MR open for `stale_days` or longer turns red, and **Held by** says why it has not merged: draft, conflicts, red checks, open threads, changes requested, needs approval. `w` runs `command` for the selected MR in a new background tmux window, started in `cwd`. `{url}`, `{branch}` and `{ref}` (`repo!12`, `repo#12`) are filled in, and no shell reads them. With no `command` the key only says so. `dir` is where running watchers leave `watch-*.json` files holding `pid` and `ref`; an MR whose watcher process is alive (its command line has `--wait`) shows `● live`.
+The `watch` block drives the **My Open PRs** panel. A PR open for `stale_days` or longer turns red, and **Held by** says why it has not merged: draft, conflicts, red checks, open threads, changes requested, needs approval. `w` runs `command` for the selected PR in a new background tmux window, started in `cwd`. `{url}`, `{branch}` and `{ref}` (`repo!12`, `repo#12`) are filled in, and no shell reads them. With no `command` the key only says so. `dir` is where running watchers leave `watch-*.json` files holding `pid` and `ref`; a PR whose watcher process is alive (its command line has `--wait`) shows `● live`.
 
 The `reviews` block drives the Reviews module and its poller (see view 13). Every key is optional and falls back to the value shown. An optional `jira` block drives `forgehand-jirad` (see [Jira Sync](#jira-sync)).
 
@@ -145,7 +149,7 @@ forgehand -p group/project --days 30     # combined
 forgehand -p group/project -B            # pre-filter pipelines to the CWD git branch
 ```
 
-By default `forgehand` opens **My Work** — your starred repos, your open MRs grouped by repository, and the tag deploys you pushed, pulled across every project. Press `m` (or `tab`) anywhere to open the module switcher and jump to the Project Hub, MRs, Pipelines, Tags, or Reviews. Pass `-p` to skip the home entirely and drop straight into a project's pipeline list. `GITLAB_PROJECT` only sets a default project; it doesn't skip the home.
+By default `forgehand` opens **My Work** — your starred repos, your open PRs grouped by repository, and the tag deploys you pushed, pulled across every project. Press `m` (or `tab`) anywhere to open the module switcher and jump to the Project Hub, PRs, Pipelines, Tags, or Reviews. Pass `-p` to skip the home entirely and drop straight into a project's pipeline list. `GITLAB_PROJECT` only sets a default project; it doesn't skip the home.
 
 ### CLI Arguments
 
@@ -158,29 +162,29 @@ By default `forgehand` opens **My Work** — your starred repos, your open MRs g
 
 ## Features
 
-1. **My Work home** -- cross-project landing screen: your starred repos, your open MRs grouped by repository, and your latest tag deploy per repo, gathered from every project at once
-2. **Module switcher** -- `m`/`tab` from any home screen to jump between My Work, Project Hub, MRs, Pipelines, Tags, and Reviews; number keys `1`-`6` jump directly
-3. **Project Hub** -- per-project dashboard with MRs and pipelines on top, commits and tags below; `[`/`]` to cycle, capital letters to open a full view
+1. **My Work home** -- cross-project landing screen: your starred repos, your open PRs grouped by repository, and your latest tag deploy per repo, gathered from every project at once
+2. **Module switcher** -- `m`/`tab` from any home screen to jump between My Work, Project Hub, PRs, Pipelines, Tags, and Reviews; number keys `1`-`6` jump directly
+3. **Project Hub** -- per-project dashboard with PRs and pipelines on top, commits and tags below; `[`/`]` to cycle, capital letters to open a full view
 4. **Project picker with favorites** -- star projects you care about; favorites load first (fast), toggle to full list on demand
 5. **Pipeline age window** -- default 3 days (big speedup on busy projects); cycle `3d / 7d / 30d / all` with `t`
-6. **Real-time auto-refresh** -- lists and MR screens refresh every 2 minutes (`r` refreshes now), a running job's log every few seconds; only the visible screen polls, and polling pauses after 15 idle minutes
+6. **Real-time auto-refresh** -- lists and PR screens refresh every 2 minutes (`r` refreshes now), a running job's log every few seconds; only the visible screen polls, and polling pauses after 15 idle minutes
 7. **Multi-level drill-down** -- Projects -> Pipelines -> Jobs -> Logs, including child/downstream pipelines
-8. **Merge request triage** -- cross-project and per-project MR lists, full detail view, approval state, per-MR local notes, markdown export
-9. **MR quick actions** -- merge, toggle auto-merge (merge-when-pipeline-succeeds), approve, close, assign, and comment straight from the detail view
-10. **Tag management** -- list tags with per-tag pipeline status; create + push a tag (`t`), roll a deploy back by re-running an older tag's pipeline (`R`), or open a revert MR for a tag's commit (`V`)
+8. **Pull request triage** -- cross-project and per-project PR lists, full detail view, approval state, per-PR local notes, markdown export
+9. **PR quick actions** -- merge, toggle auto-merge (merge-when-pipeline-succeeds), approve, close, assign, and comment straight from the detail view
+10. **Tag management** -- list tags with per-tag pipeline status; create + push a tag (`t`), roll a deploy back by re-running an older tag's pipeline (`R`), or open a revert MR for a tag's commit (`V`, GitLab only)
 11. **Commit browser** -- browse a project's default-branch commits, drill into commit detail and its pipeline
 12. **Filtering** -- K9s-style filter bar for branch/user, an active-only default with `a` to show all, a status cycle (running / pending), and a failed-only toggle
 13. **Failure extraction** -- automatically extracts and highlights test failures; failed jobs flagged in red
-14. **Browser + clipboard** -- `b` opens the current selection in GitLab, `y` copies its URL or log output
+14. **Browser + clipboard** -- `b` opens the current selection on its host, `y` copies its URL or log output
 15. **Job detail info bar** -- live status and duration while viewing job logs
-16. **Tabs** -- every MR detail and pipeline job list you open becomes a tab in its area (MRs or pipelines), up to 5 each; `←`/`→` (or `[`/`]`) cycle them, `1`-`5` or a click jumps to one, `X` closes the current one, and they come back when you reopen the module
-17. **Assigned reviews** -- every open MR where you are a reviewer, across all projects, with markers for reviewed / stale / approved; an optional launchd poller pre-runs an adversarial AI review into a local markdown file and notifies you when a reviewed MR gets new commits. Nothing is ever posted back to GitLab.
+16. **Tabs** -- every PR detail and pipeline job list you open becomes a tab in its area (PRs or pipelines), up to 5 each; `←`/`→` (or `[`/`]`) cycle them, `1`-`5` or a click jumps to one, `X` closes the current one, and they come back when you reopen the module
+17. **Assigned reviews** -- every open PR where you are a reviewer, across all projects, with markers for reviewed / stale / approved; an optional launchd poller pre-runs an adversarial AI review into a local markdown file and notifies you when a reviewed PR gets new commits. Nothing is ever posted back to the host.
 
 ## Views
 
 ### 1. My Work (home)
 
-The default landing screen. Three panels: your **Favorites** (starred repos), **My Open MRs** (every MR you authored, across all projects and both hosts, grouped by repository, with what holds each one), and **My Tag Deploys** (the latest tag pipeline you pushed in each favorite, running ones pinned on top; on GitHub, the latest deployment). Cycle panels with `[`/`]`, `enter` to open the highlighted repo (into its Project Hub) or MR (into detail). `M` jumps to the MR dashboard, `P` to your pipelines. This is module `1`; it always opens here (no last-view restore). `esc` or `Ctrl+c` quits the app; `q` is back-only and a no-op on the home.
+The default landing screen. Three panels: your **Favorites** (starred repos), **My Open PRs** (every PR you authored, across all projects and both hosts, grouped by repository, with what holds each one), and **My Tag Deploys** (the latest tag pipeline you pushed in each favorite, running ones pinned on top; on GitHub, the latest deployment). Cycle panels with `[`/`]`, `enter` to open the highlighted repo (into its Project Hub) or PR (into detail). `M` jumps to the PR dashboard, `P` to your pipelines. This is module `1`; it always opens here (no last-view restore). `esc` or `Ctrl+c` quits the app; `q` is back-only and a no-op on the home.
 
 ### 2. Module Switcher
 
@@ -190,12 +194,12 @@ Press `m` or `tab` from any home screen to switch modules. Six of them:
 
 | # | Module | What |
 |---|--------|------|
-| 1 | My Work | favorites, my open MRs, tag deploys |
-| 2 | Project Hub | pick a project, then its MRs, pipelines, commits, tags |
-| 3 | MRs | MR dashboard (active, merged) plus the flat list |
+| 1 | My Work | favorites, my open PRs, tag deploys |
+| 2 | Project Hub | pick a project, then its PRs, pipelines, commits, tags |
+| 3 | PRs | PR dashboard (active, merged) plus the flat list |
 | 4 | Pipelines | my pipelines across favorites |
 | 5 | Tags | pick a project, then its tags + create/push/rollback |
-| 6 | Reviews | MRs where I'm a reviewer + local AI reviews |
+| 6 | Reviews | PRs where I'm a reviewer + local AI reviews |
 
 Navigate with `↑↓` or `j/k`, `enter` to confirm. Number keys `1`-`6` jump directly. `esc`/`q`/`tab` closes.
 
@@ -209,15 +213,15 @@ Favorites persist to `~/.config/forgehand/favorites.json`.
 
 ### 4. Project Hub
 
-The per-project dashboard (module `2`). One screen with four live panels. Open **MRs** fill the top row and recent **Pipelines** the second, both full width. Recent **Commits** and latest **Tags** share the bottom row at 70/30, stacking when the terminal is narrow. The MR panel has focus on open. The header carries the project's commit/MR/tag/pipeline counts.
+The per-project dashboard (module `2`). One screen with four live panels. Open **PRs** fill the top row and recent **Pipelines** the second, both full width. Recent **Commits** and latest **Tags** share the bottom row at 70/30, stacking when the terminal is narrow. The PR panel has focus on open. The header carries the project's commit/PR/tag/pipeline counts.
 
-Cycle the focused panel with `[` and `]`, `enter` opens the highlighted row, and `t` cycles the commit window (`1d / 3d / 7d`). Capital letters open a panel as its own full view: `C` commits, `M` MRs, `P` pipelines, `T` tags.
+Cycle the focused panel with `[` and `]`, `enter` opens the highlighted row, and `t` cycles the commit window (`1d / 3d / 7d`). Capital letters open a panel as its own full view: `C` commits, `M` PRs, `P` pipelines, `T` tags.
 
 ### 5. Pipeline List View
 
 ![Pipeline list](forgehand-assets/Pipeline-list.png)
 
-Shows recent pipelines with ID, status (color-coded), branch, creation time, and commit SHA. Defaults to the last 3 days to keep load fast on busy projects. Press `t` to cycle window: `3d -> 7d -> 30d -> all`. Current window shown in breadcrumb. `M` jumps to this project's MRs, `P` to your pipelines.
+Shows recent pipelines with ID, status (color-coded), branch, creation time, and commit SHA. Defaults to the last 3 days to keep load fast on busy projects. Press `t` to cycle window: `3d -> 7d -> 30d -> all`. Current window shown in breadcrumb. `M` jumps to this project's PRs, `P` to your pipelines.
 
 The list opens on **active** pipelines only, meaning anything that hasn't finished yet (running, pending, created, and so on). A parent stays on screen with its child pipelines while any of them is still going. Press `a` to show every pipeline in the window, and `a` again to go back. Opening pipelines from a tag skips the active filter, since a tag's pipeline is usually done.
 
@@ -246,27 +250,27 @@ Shows job logs with a live status/duration info bar, failure summary at top (for
 ### 8. Failed Jobs Summary View
 Press `f` in the job list for a quick view of the pipeline's failed jobs with their extracted failure messages (first 10 per job). `y` copies the lot. Failures inside child pipelines aren't listed here; drill into the bridge row instead.
 
-### 9. Merge Requests
+### 9. Pull Requests
 
-![My MRs grouped by project](forgehand-assets/MR-assigned-open-project-grouped.png)
+![My PRs grouped by project](forgehand-assets/MR-assigned-open-project-grouped.png)
 
-Module `3` opens the **MR dashboard**, a terminal take on GitLab's merge request homepage. The **Active** tab has the same sections GitLab shows: Returned to you, Review requested, and Your merge requests, then (collapsed, below an "excluded from active count" divider) Waiting for author or assignee, Waiting for approvals, Approved by you, and Approved by others. The **Merged** tab lists Reviews and Your merge requests merged in the last 14 days. Section counts and the Active/Merged totals in the header match the web page. Each row carries GitLab's status badge for its section (Draft, Reviewers needed, Requested, Changes requested, N approvals required, Ready to merge, and so on), the reviewers with their review state (`✓` approved, `✗` changes requested, `✎` commented, `…` review started, `·` not yet), resolved threads, approvals, and the head pipeline. `enter` on a section header folds it, `enter` on an MR opens detail, and `t` steps through Active, Merged, and List; the key label names the tab you'll land on and the footer names the one you're on. Sections show their 20 most recent MRs, with a "more" row that opens the same view in GitLab. The whole dashboard refreshes in three GraphQL requests no matter how many MRs it holds.
+Module `3` opens the **PR dashboard**, a terminal take on GitLab's merge request homepage. The **Active** tab has the same sections GitLab shows: Returned to you, Review requested, and Your pull requests, then (collapsed, below an "excluded from active count" divider) Waiting for author or assignee, Waiting for approvals, Approved by you, and Approved by others. The **Merged** tab lists Reviews and Your pull requests merged in the last 14 days. Section counts and the Active/Merged totals in the header match the web page. Each row carries GitLab's status badge for its section (Draft, Reviewers needed, Requested, Changes requested, N approvals required, Ready to merge, and so on), the reviewers with their review state (`✓` approved, `✗` changes requested, `✎` commented, `…` review started, `·` not yet), resolved threads, approvals, and the head pipeline. `enter` on a section header folds it, `enter` on a PR opens detail, and `t` steps through Active, Merged, and List; the key label names the tab you'll land on and the footer names the one you're on. Sections show their 20 most recent PRs, with a "more" row that opens the same view in the browser. The whole dashboard refreshes in three GraphQL requests no matter how many PRs it holds.
 
-The **List** tab is the flat **My MRs** view: the MRs you authored, grouped by repository. **Project MRs** (reached with `M` from a project's pipeline list) is the same list scoped to one project. Both open on open MRs and support `/` filter, `s` to cycle state (open / merged / closed / failed, where failed means open MRs whose head pipeline failed), `a` to flip between all MRs and open, `A` to toggle auto-merge, `u` to assign the highlighted MR (same user lookup as MR detail), and `b`/`y` for browser/copy. My MRs adds more: `w` cycles the merged/closed window (1d / 7d / 10d), per-MR local notes show a yellow `●` glyph, `e` exports the list to markdown, and `M` merges without opening the MR.
+The **List** tab is the flat **My PRs** view: the PRs you authored, grouped by repository. **Project PRs** (reached with `M` from a project's pipeline list) is the same list scoped to one project. Both open on open PRs and support `/` filter, `s` to cycle state (open / merged / closed / failed, where failed means open PRs whose head pipeline failed), `a` to flip between all PRs and open, `A` to toggle auto-merge, `u` to assign the highlighted PR (same user lookup as PR detail), and `b`/`y` for browser/copy. My PRs adds more: `w` cycles the merged/closed window (1d / 7d / 10d), per-PR local notes show a yellow `●` glyph, `e` exports the list to markdown, and `M` merges without opening the PR.
 
-### 10. Merge Request Detail
+### 10. Pull Request Detail
 
-![MR detail](forgehand-assets/MR-detail.png)
+![PR detail](forgehand-assets/MR-detail.png)
 
-Title, description, author, source/target branches, pipeline status, and approval state. Drill into pipelines (`p`) or commits (`k`) from here. Quick actions: merge (`M`), approve (`a`), and close (`x`) each ask for a confirm first; assign (`u`) opens a filterable list of the project's users, cached locally for a day (`ctrl+r` in the list reloads it); toggle auto-merge / merge-when-pipeline-succeeds (`A`) applies right away; comment (`c`) opens a multi-line box (`ctrl+s` posts, `esc` cancels). Discussions render as markdown: headings, lists, links, code blocks, and `diff`/`suggestion` blocks in red and green. HTML from bots like Greptile is converted, and inline comments show their `file:line`. When Greptile has reviewed the MR, a pane on the right (30% of the width) shows its confidence score, when the summary comment was last updated, and the summary text; diagrams are dropped since a terminal can't draw them. Under that, its findings list by review (review numbers follow the commits Greptile left findings on, so a clean review in between isn't counted), each with its time, priority, `file:line`, and open or resolved status. Resolved findings show only their title until `f`. The summary comment moves out of the discussion list; finding threads stay there with your replies. MRs without Greptile notes get the full width. `<details>` sections start collapsed the way GitLab shows them; `e` expands or collapses them all. `f` toggles resolved discussions, `t` toggles the 2-minute auto-refresh, and `g` jumps to another MR by number. When a local review file exists for the MR, a `Review:` line sits between approvals and the description showing current or stale, the review time, unread, and whether it has been posted; `v` opens it in a modal (`q` closes). `R` runs an adversarial review for this MR now, whether or not one exists; the section updates on the next refresh.
+Title, description, author, source/target branches, pipeline status, and approval state. Drill into pipelines (`p`) or commits (`k`) from here. Quick actions: merge (`M`), approve (`a`), and close (`x`) each ask for a confirm first; assign (`u`) opens a filterable list of the project's users, cached locally for a day (`ctrl+r` in the list reloads it); toggle auto-merge / merge-when-pipeline-succeeds (`A`) applies right away; comment (`c`) opens a multi-line box (`ctrl+s` posts, `esc` cancels). Discussions render as markdown: headings, lists, links, code blocks, and `diff`/`suggestion` blocks in red and green. HTML from bots like Greptile is converted, and inline comments show their `file:line`. When Greptile has reviewed the PR, a pane on the right (30% of the width) shows its confidence score, when the summary comment was last updated, and the summary text; diagrams are dropped since a terminal can't draw them. Under that, its findings list by review (review numbers follow the commits Greptile left findings on, so a clean review in between isn't counted), each with its time, priority, `file:line`, and open or resolved status. Resolved findings show only their title until `f`. The summary comment moves out of the discussion list; finding threads stay there with your replies. PRs without Greptile notes get the full width. `<details>` sections start collapsed the way GitLab shows them; `e` expands or collapses them all. `f` toggles resolved discussions, `t` toggles the 2-minute auto-refresh, and `g` jumps to another PR by number. When a local review file exists for the PR, a `Review:` line sits between approvals and the description showing current or stale, the review time, unread, and whether it has been posted; `v` opens it in a modal (`q` closes). `R` runs an adversarial review for this PR now, whether or not one exists; the section updates on the next refresh.
 
-Every MR you open becomes a tab, up to 5 across all projects (the oldest drops off). The strip under the breadcrumb shows them numbered on this screen and on the MR lists: `→` and `←` (or `]` and `[`) cycle, `1`-`5` or a click jumps, `X` closes the current tab. Tabs survive quitting the app.
+Every PR you open becomes a tab, up to 5 across all projects (the oldest drops off). The strip under the breadcrumb shows them numbered on this screen and on the PR lists: `→` and `←` (or `]` and `[`) cycle, `1`-`5` or a click jumps, `X` closes the current tab. Tabs survive quitting the app.
 
-![MR commits](forgehand-assets/MR-commits.png)
+![PR commits](forgehand-assets/MR-commits.png)
 
-### 11. MR Notes
+### 11. PR Notes
 
-Local-only notes per MR (`~/.config/forgehand/mr_notes.json`). Press `n` from the MR list:
+Local-only notes per PR (`~/.config/forgehand/mr_notes.json`). Press `n` from the PR list:
 
 | Create | Edit |
 |--------|------|
@@ -288,35 +292,35 @@ Rolling back a deploy is two steps: put the cursor on the last known-good tag an
 
 ### 13. Reviews
 
-Module `6`. Lists every open MR where you are a reviewer, grouped by repository, with two marker columns. `Rv` shows the local review state and `Ok` shows whether you have approved the MR.
+Module `6`. Lists every open PR where you are a reviewer, grouped by repository, with two marker columns. `Rv` shows the local review state and `Ok` shows whether you have approved the PR.
 
 | `Rv` | Meaning |
 |------|---------|
 | blank | no local review yet |
-| `●` | reviewed, and the review matches the MR's current head commit (bold until you open it) |
+| `●` | reviewed, and the review matches the PR's current head commit (bold until you open it) |
 | `◐` | reviewed, but the author has pushed since; stale |
 | `○` | you approved this before any review existed; the sha is pinned so a later push is still caught |
 
-Keys: `v` opens the review file in a markdown modal (`q` closes, `y` copies the review, `c` posts it as an MR comment after a confirm, `R` re-runs the review), `R` runs a review for the highlighted MR right now, `T` runs one poller tick right now, `P` toggles the auto-review kill switch, `a` approves (confirm), `enter` opens MR detail, plus the usual `/`, `b`, `y`, `n`, `p`.
+Keys: `v` opens the review file in a markdown modal (`q` closes, `y` copies the review, `c` posts it as a PR comment after a confirm, `R` re-runs the review), `R` runs a review for the highlighted PR right now, `T` runs one poller tick right now, `P` toggles the auto-review kill switch, `a` approves (confirm), `enter` opens PR detail, plus the usual `/`, `b`, `y`, `n`, `p`.
 
 #### The poller
 
-`forgehand-reviewd` is a one-shot command: it lists your assigned MRs, skips drafts and anything pushed to in the last `settle_minutes`, and for each MR with no review file (or a review file whose sha no longer matches the head) it runs
+`forgehand-reviewd` is a one-shot command: it lists your assigned PRs, skips drafts and anything pushed to in the last `settle_minutes`, and for each PR with no review file (or a review file whose sha no longer matches the head) it runs
 
 ```
 claude -p "/grill <mr url>" --model <reviews.model> --output-format json
 ```
 
-and writes the result to `<reviews.dir>/<project>/<iid>-<title>.md` with frontmatter (`sha`, `previous_shas`, `cost_usd`, `session_id`, `approved_by_me`, `status`). Re-reviews get a hint line naming the previously reviewed sha so the review leads with what changed. A macOS notification fires per review; the title says `New review`, `UPDATED, re-reviewed`, or `APPROVED MR CHANGED` when an MR you had approved moved under you. The prompt runs the `grill` skill's read-only MR mode, which seeds from Greptile's threads on the MR and checks the description's claims against the code. The review never posts to GitLab: MR mode never writes, the poller refuses any prompt containing `--post`, and the system prompt forbids GitLab writes.
+and writes the result to `<reviews.dir>/<project>/<iid>-<title>.md` with frontmatter (`sha`, `previous_shas`, `cost_usd`, `session_id`, `approved_by_me`, `status`). Re-reviews get a hint line naming the previously reviewed sha so the review leads with what changed. A macOS notification fires per review; the title says `New review`, `UPDATED, re-reviewed`, or `APPROVED PR CHANGED` (`APPROVED MR CHANGED` on GitLab) when a PR you had approved moved under you. The prompt runs the `grill` skill's read-only MR mode, which seeds from Greptile's threads on the PR and checks the description's claims against the code. The review never posts to either host: MR mode never writes, the poller refuses any prompt containing `--post`, and the system prompt forbids writes to GitLab and GitHub.
 
-MRs you have already approved but never reviewed get a zero-cost baseline file (`○`) instead of an initial review, so their sha is tracked without spending anything.
+PRs you have already approved but never reviewed get a zero-cost baseline file (`○`) instead of an initial review, so their sha is tracked without spending anything.
 
 Run it by hand:
 
 ```bash
 forgehand-reviewd --dry-run          # print the queue with reasons, run nothing
 forgehand-reviewd --once             # one tick (the default)
-forgehand-reviewd --mr group/project!123   # review one MR now, ignoring the filters
+forgehand-reviewd --mr group/project!123   # review one PR now, ignoring the filters
 forgehand-reviewd --status
 ```
 
@@ -349,7 +353,7 @@ launchctl unload ~/Library/LaunchAgents/com.bryan.forgehand-reviewd.plist   # ha
 
 ### 14. Commit Browser
 
-Browse commits on a project's default branch, reached from the Project Hub's Commits panel (`C`). Columns show author, message, and pipeline status; `t` cycles the time window. `enter` opens commit detail — changed files and stats — and `p` jumps to that commit's pipeline. `k` on an MR opens a separate list of that MR's own commits, where `enter` opens the commit in your browser.
+Browse commits on a project's default branch, reached from the Project Hub's Commits panel (`C`). Columns show author, message, and pipeline status; `t` cycles the time window. `enter` opens commit detail — changed files and stats — and `p` jumps to that commit's pipeline. `k` on a PR opens a separate list of that PR's own commits, where `enter` opens the commit in your browser.
 
 ### 15. Confirmations
 
@@ -378,19 +382,19 @@ Keys are case-sensitive (`R` is not `r`) and each screen only handles the keys l
 
 | Key | Action |
 |-----|--------|
-| `[` / `]` | Cycle panel (Favorites / My Open MRs / My Tag Deploys) |
-| `Enter` | Open highlighted repo (hub) or MR (detail) |
-| `M` | MR dashboard |
+| `[` / `]` | Cycle panel (Favorites / My Open PRs / My Tag Deploys) |
+| `Enter` | Open highlighted repo (hub) or PR (detail) |
+| `M` | PR dashboard |
 | `P` | My pipelines |
-| `w` | Start a watch on the highlighted MR (needs `watch.command`) |
+| `w` | Start a watch on the highlighted PR (needs `watch.command`) |
 
 ### Project Hub
 
 | Key | Action |
 |-----|--------|
-| `[` / `]` | Cycle panel (MRs / Pipelines / Commits / Tags) |
+| `[` / `]` | Cycle panel (PRs / Pipelines / Commits / Tags) |
 | `t` | Cycle commit window: 1d -> 3d -> 7d |
-| `C` / `M` / `P` / `T` | Open Commits / MRs / Pipelines / Tags as a full view |
+| `C` / `M` / `P` / `T` | Open Commits / PRs / Pipelines / Tags as a full view |
 | `Enter` | Open highlighted row |
 
 ### Project Picker
@@ -401,7 +405,7 @@ Keys are case-sensitive (`R` is not `r`) and each screen only handles the keys l
 | `s` | Star / unstar current project |
 | `a` | Toggle view: Favorites only <-> All projects |
 | `c` | Clear filter |
-| `g` | Go to MR by project + number |
+| `g` | Go to PR by project + number |
 | `p` | My pipelines |
 | `Down` / `Escape` | Move from search to project list |
 
@@ -416,7 +420,7 @@ Keys are case-sensitive (`R` is not `r`) and each screen only handles the keys l
 | `a` | Toggle active-only (default) / all pipelines |
 | `x` | Cancel selected pipeline |
 | `c` | Clear filter |
-| `M` | This project's MRs |
+| `M` | This project's PRs |
 | `P` | My pipelines |
 | `→` / `←` / `]` / `[` | Open the next / previous pipeline tab |
 | `1`-`5` | Open pipeline tab N |
@@ -449,40 +453,40 @@ Keys are case-sensitive (`R` is not `r`) and each screen only handles the keys l
 | `→` / `←` / `]` / `[` | Open the next / previous pipeline tab |
 | `1`-`5` | Open pipeline tab N |
 
-### MR Dashboard
+### PR Dashboard
 
 | Key | Action |
 |-----|--------|
-| `Enter` | Fold / unfold a section, open an MR, or open GitLab from a "more" row |
+| `Enter` | Fold / unfold a section, open a PR, or open the web dashboard from a "more" row |
 | `t` | Next tab: Active -> Merged -> List (header shows the next one, footer the current one) |
-| `/` | Filter MRs within the sections |
-| `b` / `y` | Open / copy the MR URL (on a section row, `b` opens the dashboard in GitLab) |
-| `p` | Pipelines for the selected MR |
+| `/` | Filter PRs within the sections |
+| `b` / `y` | Open / copy the PR URL (on a section row, `b` opens the web dashboard) |
+| `p` | Pipelines for the selected PR |
 | `A` / `M` / `u` / `n` | Auto-merge, merge, assign, local note |
-| `g` | Go to MR by number |
-| `→` / `←` / `]` / `[` | Open the next / previous MR tab |
-| `1`-`5` | Open MR tab N |
+| `g` | Go to PR by number |
+| `→` / `←` / `]` / `[` | Open the next / previous PR tab |
+| `1`-`5` | Open PR tab N |
 
-### Merge Request List
+### Pull Request List
 
 | Key | Action |
 |-----|--------|
-| `t` | Back to the MR dashboard (My MRs) |
+| `t` | Back to the PR dashboard (My PRs) |
 | `/` | Focus filter input |
 | `s` | Cycle state: open -> merged -> closed -> failed (header shows the next one, footer the current one) |
-| `a` | Toggle all MRs / back to open |
+| `a` | Toggle all PRs / back to open |
 | `A` | Toggle auto-merge |
 | `u` | Assign to a project user |
-| `g` | Go to MR by number (My MRs) |
-| `w` | Cycle merged/closed window: 1d -> 7d -> 10d (My MRs) |
-| `n` | Create / edit local note (My MRs) |
-| `e` | Export list to markdown (My MRs) |
-| `M` | Merge (My MRs) |
-| `p` | Pipelines for selected MR (My MRs) |
-| `→` / `←` / `]` / `[` | Open the next / previous MR tab |
-| `1`-`5` | Open MR tab N |
+| `g` | Go to PR by number (My PRs) |
+| `w` | Cycle merged/closed window: 1d -> 7d -> 10d (My PRs) |
+| `n` | Create / edit local note (My PRs) |
+| `e` | Export list to markdown (My PRs) |
+| `M` | Merge (My PRs) |
+| `p` | Pipelines for selected PR (My PRs) |
+| `→` / `←` / `]` / `[` | Open the next / previous PR tab |
+| `1`-`5` | Open PR tab N |
 
-### Merge Request Detail
+### Pull Request Detail
 
 | Key | Action |
 |-----|--------|
@@ -493,30 +497,30 @@ Keys are case-sensitive (`R` is not `r`) and each screen only handles the keys l
 | `c` | Comment (`ctrl+s` posts) |
 | `p` / `k` | Open pipelines / commits |
 | `f` | Toggle resolved discussions (and resolved Greptile finding bodies) |
-| `G` | Open the MR in Greptile (the summary comment's "View in Greptile" link) |
-| `w` | Move focus between the MR body and the Greptile pane, so arrow keys scroll it |
+| `G` | Open the PR in Greptile (the summary comment's "View in Greptile" link) |
+| `w` | Move focus between the PR body and the Greptile pane, so arrow keys scroll it |
 | `e` | Expand / collapse all `<details>` sections in discussions |
 | `t` | Toggle auto-refresh |
-| `g` | Go to another MR by number |
+| `g` | Go to another PR by number |
 | `v` | Open the local review file, if one exists |
-| `R` | Run an adversarial review for this MR now (re-reviews if one exists) |
+| `R` | Run an adversarial review for this PR now (re-reviews if one exists) |
 | `u` | Assign to a project user (filterable lookup; replaces the current assignee) |
-| `→` / `←` / `]` / `[` | Switch to the next / previous MR tab |
-| `1`-`5` | Switch to MR tab N |
-| `X` | Close this MR tab |
+| `→` / `←` / `]` / `[` | Switch to the next / previous PR tab |
+| `1`-`5` | Switch to PR tab N |
+| `X` | Close this PR tab |
 
 ### Reviews
 
 | Key | Action |
 |-----|--------|
 | `/` | Focus filter input |
-| `v` | View the local review (marks it read); inside the viewer `y` copies it, `c` posts it as an MR comment (confirm), `R` re-runs it |
-| `R` | Run a review for the selected MR now |
+| `v` | View the local review (marks it read); inside the viewer `y` copies it, `c` posts it as a PR comment (confirm), `R` re-runs it |
+| `R` | Run a review for the selected PR now |
 | `T` | Run one poller tick now |
 | `P` | Toggle auto-review on/off (confirm) |
 | `a` | Approve (confirm) |
 | `n` | Create / edit local note |
-| `p` | Pipelines for selected MR |
+| `p` | Pipelines for selected PR |
 
 Copying part of a review: click and drag inside the modal to select, then `y` or `ctrl+c` copies the selection (`y` with nothing selected copies the whole review). `ctrl+c` with nothing selected still quits. This applies to any text in forgehand, not only reviews. If you want the terminal's own selection instead (Cmd+C), hold Shift while dragging so the terminal keeps the mouse; WezTerm, iTerm2, and kitty all support that.
 
@@ -572,7 +576,7 @@ Default view is last 3 days. Press `t` in the pipeline list to expand to 7d, 30d
 5. Press Enter on a failed job to see extracted failures
 
 ### Opening in Browser
-At any level, press `b` to open the current selection in your browser for full GitLab UI access.
+At any level, press `b` to open the current selection in your browser for the full GitLab or GitHub UI.
 
 ## Status Badges
 
@@ -598,8 +602,8 @@ Setup, commands, the lookup output, and troubleshooting are in [JIRA_SYNC.md](JI
 ```
 PipelineMonitor (App)
     ├── LoadingScreen (splash while connecting)
-    ├── MyWorkScreen (home — favorites, my open MRs, tag deploys)
-    │   ├── ProjectHubScreen (MRs / pipelines / commits / tags panels)
+    ├── MyWorkScreen (home — favorites, my open PRs, tag deploys)
+    │   ├── ProjectHubScreen (PRs / pipelines / commits / tags panels)
     │   └── MergeRequestDetailScreen
     ├── ProjectSelectScreen (project picker)
     │   └── PipelineListScreen (auto-refresh 2m)
@@ -628,9 +632,9 @@ Screens dispatch keys via a per-screen `KEY_MAP` (case-sensitive) rather than Te
 | `~/.config/forgehand/config.json` | Optional non-token config (url, project, reviews) |
 | `~/.config/forgehand/token` | Optional 0600 token file, read only when `GITLAB_TOKEN` is unset (launchd poller) |
 | `~/.config/forgehand/favorites.json` | List of starred project paths |
-| `~/.config/forgehand/mr_notes.json` | Local per-MR notes |
+| `~/.config/forgehand/mr_notes.json` | Local per-PR notes |
 | `~/.config/forgehand/last_view.json` | Last view per module; written as you navigate, but not restored (forgehand always opens on My Work) |
-| `~/dev/reviews/` (or `reviews.dir`) | Local AI review files, one markdown file per MR; `_locks/` holds per-MR lockfiles while a review runs |
+| `~/dev/reviews/` (or `reviews.dir`) | Local AI review files, one markdown file per PR; `_locks/` holds per-PR lockfiles while a review runs |
 | `~/.cache/forgehand/reviewd.{out,err}` | launchd poller logs; `reviewd-manual.log` for reviews started from the TUI |
 | `~/Library/LaunchAgents/com.bryan.forgehand-reviewd.plist` | Poller schedule (copied from `launchd/` in this repo) |
 | `~/.config/forgehand/jira_token` | Optional 0600 Jira API token, read only when `JIRA_TOKEN` and `JIRA_API_TOKEN` are unset (launchd sync) |

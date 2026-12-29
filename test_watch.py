@@ -109,7 +109,7 @@ def test_my_work_marks_stale_and_watched_and_w_starts_one(tmp_path, watcher, mon
 
     rows, info = asyncio.run(go())
     assert [r[3:5] for r in rows[1:]] == [["1 thread", "● live"], ["conflicts", ""], ["nothing", ""]]
-    assert ("Open MRs", "3 · 1 repos · 2 stale") in info
+    assert ("Open PRs", "3 · 1 repos · 2 stale") in info
     assert started == [2]
 
 
